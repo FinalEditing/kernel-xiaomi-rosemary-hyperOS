@@ -770,6 +770,11 @@ static ssize_t store_scaling_governor(struct cpufreq_policy *policy,
 	if (ret != 1)
 		return -EINVAL;
 
+#ifdef CONFIG_HYPER_PROFILES
+	if (hyper_profiles_try_apply_by_name(str_governor))
+		return count;
+#endif
+
 	if (cpufreq_parse_governor(str_governor, &new_policy))
 		return -EINVAL;
 
@@ -815,6 +820,9 @@ static ssize_t show_scaling_available_governors(struct cpufreq_policy *policy,
 		i += scnprintf(&buf[i], CPUFREQ_NAME_PLEN, "%s ", t->name);
 	}
 out:
+#ifdef CONFIG_HYPER_PROFILES
+	i = hyper_profiles_append_avail_govs(buf, i, PAGE_SIZE - 2);
+#endif
 	i += sprintf(&buf[i], "\n");
 	return i;
 }

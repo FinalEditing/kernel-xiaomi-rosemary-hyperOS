@@ -31,7 +31,7 @@
 #include <mtk_gpufreq.h>
 #include <mtk_ppm_api.h>
 
-#define HYPER_PROFILES_VERSION		"1.2"
+#define HYPER_PROFILES_VERSION		"1.3"
 #define HYPER_CLUSTER0_CPU		0
 #define HYPER_CLUSTER1_CPU		6
 #define HYPER_NUM_CLUSTERS		2
@@ -70,6 +70,23 @@ static struct delayed_work hp_batt_work;
 static unsigned int hp_gov_sync_pending;
 static char hp_gov_sync_name[HYPER_NUM_CLUSTERS][CPUFREQ_NAME_LEN];
 static bool hp_gov_auto_tune = true;
+static bool hp_expose_in_cpufreq = true;
+
+struct hp_cpufreq_alias {
+	const char *alias;
+	enum hyper_profile_id id;
+};
+
+static const struct hp_cpufreq_alias hp_cpufreq_aliases[] = {
+	{ "hp_balanced",    HYPER_PROFILE_BALANCED },
+	{ "hp_powersave",   HYPER_PROFILE_POWERSAVE },
+	{ "hp_ultra_batt",  HYPER_PROFILE_ULTRA_BATTERY },
+	{ "hp_performance", HYPER_PROFILE_PERFORMANCE },
+	{ "hp_gaming",      HYPER_PROFILE_GAMING },
+	{ "hp_gaming_max",  HYPER_PROFILE_GAMING_MAX },
+	{ "hp_cool",        HYPER_PROFILE_COOL_MULTITASK },
+	{ "hp_screen_off",  HYPER_PROFILE_SCREEN_OFF },
+};
 
 static struct mtk_pm_qos_request hp_ddr_req;
 static bool hp_ddr_req_ready;
@@ -275,6 +292,67 @@ void hyper_profiles_on_gov_selected(int cpu, const char *gov_name)
 	queue_work(hp_wq, &hp_gov_sync_work);
 }
 EXPORT_SYMBOL(hyper_profiles_on_gov_selected);
+
+ssize_t hyper_profiles_append_avail_govs(char *buf, ssize_t cur_len,
+					 ssize_t max_len)
+{
+	int i;
+
+	if (!READ_ONCE(hp_expose_in_cpufreq) || cur_len >= max_len)
+		return cur_len;
+
+	for (i = 0; i < ARRAY_SIZE(hp_cpufreq_aliases); i++) {
+		size_t need = strlen(hp_cpufreq_aliases[i].alias) + 1;
+
+		if (cur_len + (ssize_t)need >= max_len)
+			break;
+		cur_len += scnprintf(buf + cur_len, max_len - cur_len,
+				     "%s ", hp_cpufreq_aliases[i].alias);
+	}
+	return cur_len;
+}
+EXPORT_SYMBOL(hyper_profiles_append_avail_govs);
+
+bool hyper_profiles_try_apply_by_name(const char *name)
+{
+	enum hyper_profile_id target = HYPER_PROFILE_MAX;
+	int i;
+
+	if (!name || !*name || !READ_ONCE(hp_wq))
+		return false;
+
+	for (i = 0; i < ARRAY_SIZE(hp_cpufreq_aliases); i++) {
+		if (!strcmp(name, hp_cpufreq_aliases[i].alias)) {
+			target = hp_cpufreq_aliases[i].id;
+			break;
+		}
+	}
+	if (target == HYPER_PROFILE_MAX) {
+		for (i = 0; i < HYPER_PROFILE_MAX; i++) {
+			if (i == HYPER_PROFILE_POWERSAVE ||
+			    i == HYPER_PROFILE_PERFORMANCE)
+				continue;
+			if (!strcmp(name, hyper_profiles[i].name)) {
+				target = (enum hyper_profile_id)i;
+				break;
+			}
+		}
+	}
+	if (target == HYPER_PROFILE_MAX)
+		return false;
+
+	mutex_lock(&hp_lock);
+	hp_user_profile = target;
+	strlcpy(hp_gov_override, "auto", sizeof(hp_gov_override));
+	hp_effective_profile = target;
+	mutex_unlock(&hp_lock);
+
+	queue_work(hp_wq, &hp_apply_work);
+	pr_info("cpufreq selector triggered profile %d (%s)\n",
+		target, hyper_profiles[target].name);
+	return true;
+}
+EXPORT_SYMBOL(hyper_profiles_try_apply_by_name);
 
 static void hp_apply_cpuset(const struct hyper_cpuset_cfg *cs)
 {
@@ -884,6 +962,26 @@ static ssize_t gov_auto_tune_store(struct kobject *kobj,
 	return count;
 }
 
+static ssize_t expose_in_cpufreq_show(struct kobject *kobj,
+				      struct kobj_attribute *attr, char *buf)
+{
+	return scnprintf(buf, PAGE_SIZE, "%u\n",
+			 READ_ONCE(hp_expose_in_cpufreq) ? 1 : 0);
+}
+
+static ssize_t expose_in_cpufreq_store(struct kobject *kobj,
+				       struct kobj_attribute *attr,
+				       const char *buf, size_t count)
+{
+	bool en;
+
+	if (kstrtobool(buf, &en))
+		return -EINVAL;
+
+	WRITE_ONCE(hp_expose_in_cpufreq, en);
+	return count;
+}
+
 static ssize_t status_show(struct kobject *kobj,
 			   struct kobj_attribute *attr, char *buf)
 {
@@ -994,6 +1092,7 @@ static struct kobj_attribute attr_lock_mode = __ATTR_RW(lock_mode);
 static struct kobj_attribute attr_reapply = __ATTR_WO(reapply);
 static struct kobj_attribute attr_governor_override = __ATTR_RW(governor_override);
 static struct kobj_attribute attr_gov_auto_tune = __ATTR_RW(gov_auto_tune);
+static struct kobj_attribute attr_expose_in_cpufreq = __ATTR_RW(expose_in_cpufreq);
 static struct kobj_attribute attr_available_governors = __ATTR_RO(available_governors);
 static struct kobj_attribute attr_governor_params = __ATTR_RO(governor_params);
 static struct kobj_attribute attr_status = __ATTR_RO(status);
@@ -1009,6 +1108,7 @@ static struct attribute *hp_attrs[] = {
 	&attr_reapply.attr,
 	&attr_governor_override.attr,
 	&attr_gov_auto_tune.attr,
+	&attr_expose_in_cpufreq.attr,
 	&attr_available_governors.attr,
 	&attr_governor_params.attr,
 	&attr_status.attr,
