@@ -12,15 +12,14 @@ on:
         required: true
         default: "rosemary_defconfig"
       variant:
-        description: "Kernel edition to build (all = Vanilla + ReSukiSU + KernelSU-Next)"
+        description: "Kernel edition to build (all = KazeSU + Vanilla)"
         type: choice
         required: true
-        default: "all"
+        default: "KazeSU"
         options:
-          - all
+          - KazeSU
           - Vanilla
-          - ReSukiSU
-          - KernelSU-Next
+          - all
       localversion:
         description: "Kernel name prefix (outputs -<prefix>_<build><date>; variant in filename only)"
         required: true
@@ -40,7 +39,7 @@ jobs:
         id: set-matrix
         run: |
           if [ "${{ inputs.variant }}" = "all" ]; then
-            echo 'matrix=["Vanilla","ReSukiSU","KernelSU-Next"]' >> "$GITHUB_OUTPUT"
+            echo 'matrix=["KazeSU","Vanilla"]' >> "$GITHUB_OUTPUT"
             echo 'is_all=true' >> "$GITHUB_OUTPUT"
           else
             echo 'matrix=["${{ inputs.variant }}"]' >> "$GITHUB_OUTPUT"
@@ -98,19 +97,16 @@ jobs:
           VARIANT="${{ matrix.variant }}"
           DEFCONFIG="arch/arm64/configs/${{ inputs.defconfig }}"
 
-          if [ "$VARIANT" = "ReSukiSU" ]; then
-            echo "Setting up BakaSU (ReSukiSU) latest main..."
-            curl -LSs "https://raw.githubusercontent.com/Baka-SU/BakaSU/main/kernel/setup.sh" | bash -s main
+          if [ "$VARIANT" = "KazeSU" ]; then
+            echo "Using vendored KazeSU + SUSFS v2.4.0 + Native KPM + Hideapps SU ABI v3 + NoMount"
             test -e drivers/kernelsu/Kconfig
-          elif [ "$VARIANT" = "KernelSU-Next" ]; then
-            echo "Setting up KernelSU-Next latest legacy (4.19 compatible)..."
-            curl -LSs "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next/legacy/kernel/setup.sh" | bash -s legacy
-            test -e drivers/kernelsu/Kconfig
+            test -e drivers/kernelsu/include/uapi/extension.h
           else
-            echo "Building Vanilla edition; disabling KernelSU config entries"
-            rm -rf KernelSU KernelSU-Next drivers/kernelsu
+            echo "Building Vanilla edition; disabling KazeSU/SUSFS/KPM/NoMount config entries"
             sed -i 's/^CONFIG_KSU=.*/# CONFIG_KSU is not set/' "$DEFCONFIG"
-            sed -i 's/^CONFIG_KSU_MANUAL_HOOK=.*/# CONFIG_KSU_MANUAL_HOOK is not set/' "$DEFCONFIG"
+            sed -i 's/^CONFIG_KSU_SUSFS=.*/# CONFIG_KSU_SUSFS is not set/' "$DEFCONFIG"
+            sed -i 's/^CONFIG_KPM=.*/# CONFIG_KPM is not set/' "$DEFCONFIG"
+            sed -i 's/^CONFIG_NOMOUNT=.*/# CONFIG_NOMOUNT is not set/' "$DEFCONFIG"
           fi
 
       - name: Configure and compile kernel (Image.gz-dtb)
@@ -144,28 +140,40 @@ jobs:
             --set-str CONFIG_LOCALVERSION "${FULL_LOCALVERSION}" \
             --disable CONFIG_LOCALVERSION_AUTO
 
-          if [ "$VARIANT" = "ReSukiSU" ]; then
+          if [ "$VARIANT" = "KazeSU" ]; then
             ./scripts/config --file out/.config \
               --enable CONFIG_KSU \
               --enable CONFIG_KSU_MANUAL_HOOK \
               --disable CONFIG_KSU_TRACEPOINT_HOOK \
-              --disable CONFIG_KSU_SUSFS \
-              --disable CONFIG_KSU_MANUAL_HOOK_AUTO_SETUID_HOOK \
-              --disable CONFIG_KSU_MANUAL_HOOK_AUTO_INITRC_HOOK \
+              --enable CONFIG_KSU_MANUAL_HOOK_AUTO_SETUID_HOOK \
+              --enable CONFIG_KSU_MANUAL_HOOK_AUTO_INITRC_HOOK \
               --disable CONFIG_KSU_MANUAL_HOOK_AUTO_INPUT_HOOK \
-              --disable CONFIG_KSU_NEXT_LEGACY_HOOK
-          elif [ "$VARIANT" = "KernelSU-Next" ]; then
-            ./scripts/config --file out/.config \
-              --enable CONFIG_KSU \
-              --enable CONFIG_KSU_MANUAL_HOOK \
-              --enable CONFIG_KSU_NEXT_LEGACY_HOOK \
-              --disable CONFIG_KSU_KPROBES_HOOK \
-              --disable CONFIG_KSU_SYSCALL_TABLE_HOOK
+              --enable CONFIG_KSU_MANUAL_SU \
+              --enable CONFIG_KSU_STEALTH \
+              --enable CONFIG_KSU_DISABLE_SAFEMODE \
+              --enable CONFIG_KPM \
+              --enable CONFIG_KSU_SUSFS \
+              --enable CONFIG_KSU_SUSFS_SUS_PATH \
+              --enable CONFIG_KSU_SUSFS_SUS_MOUNT \
+              --enable CONFIG_KSU_SUSFS_SUS_KSTAT \
+              --enable CONFIG_KSU_SUSFS_SPOOF_UNAME \
+              --enable CONFIG_KSU_SUSFS_ENABLE_LOG \
+              --enable CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS \
+              --enable CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG \
+              --enable CONFIG_KSU_SUSFS_OPEN_REDIRECT \
+              --enable CONFIG_KSU_SUSFS_SUS_MAP \
+              --enable CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER \
+              --enable CONFIG_NOMOUNT \
+              --enable CONFIG_HYPER_PROFILES \
+              --enable CONFIG_CPU_FREQ_GOV_CONSERVATIVE
           else
             ./scripts/config --file out/.config \
               --disable CONFIG_KSU \
-              --disable CONFIG_KSU_MANUAL_HOOK \
-              --disable CONFIG_KSU_NEXT_LEGACY_HOOK
+              --disable CONFIG_KSU_SUSFS \
+              --disable CONFIG_KPM \
+              --disable CONFIG_NOMOUNT \
+              --enable CONFIG_HYPER_PROFILES \
+              --enable CONFIG_CPU_FREQ_GOV_CONSERVATIVE
           fi
 
           make -j"$(nproc)" O=out ARCH=arm64 \
@@ -187,50 +195,26 @@ jobs:
 
           ls -lh out/arch/arm64/boot/Image.gz-dtb
 
-      - name: Package AnyKernel3 flashable ZIP
+      - name: Package AROMA-Next + AnyKernel3 GUI installer ZIP
         id: package
         run: |
           BASE_NAME="${{ steps.build.outputs.base_name }}"
           FILE_BASE_NAME="${{ steps.build.outputs.file_base_name }}"
           VARIANT="${{ matrix.variant }}"
           ZIP_NAME="${FILE_BASE_NAME}.zip"
-          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git AnyKernel3
-          rm -rf AnyKernel3/.git AnyKernel3/modules AnyKernel3/ramdisk AnyKernel3/patch
-          cat << EOF > AnyKernel3/anykernel.sh
-          ### AnyKernel3 Ramdisk Mod Script
-          properties() { '
-          kernel.string=${BASE_NAME} [${VARIANT}] (Rosemary)
-          do.devicecheck=1
-          do.modules=0
-          do.systemless=1
-          do.cleanup=1
-          do.cleanuponabort=0
-          device.name1=rosemary
-          device.name2=rosemary_p
-          device.name3=maltose
-          device.name4=secret
-          supported.versions=
-          supported.patchlevels=
-          '; }
-
-          BLOCK=boot;
-          IS_SLOT_DEVICE=auto;
-          RAMDISK_COMPRESSION=auto;
-          PATCH_VBMETA_FLAG=auto;
-
-          . tools/ak3-core.sh;
-
-          dump_boot;
-          write_boot;
-          EOF
-
-          cp out/arch/arm64/boot/Image.gz-dtb AnyKernel3/Image.gz-dtb
-          (cd AnyKernel3 && zip -r9 "../${ZIP_NAME}" . -x '*.git*')
+          chmod +x scripts/package_installer.sh
+          ./scripts/package_installer.sh \
+            --image out/arch/arm64/boot/Image.gz-dtb \
+            --variant "${VARIANT}" \
+            --title "HyperKernel Rosemary" \
+            --version "${BASE_NAME}" \
+            --author "FinalEditing" \
+            --output "${ZIP_NAME}"
           echo "base_name=${BASE_NAME}" >> "$GITHUB_OUTPUT"
           echo "file_base_name=${FILE_BASE_NAME}" >> "$GITHUB_OUTPUT"
           echo "zip_name=${ZIP_NAME}" >> "$GITHUB_OUTPUT"
 
-      - name: Upload AnyKernel3 ZIP & Image.gz-dtb
+      - name: Upload GUI Installer ZIP & Image.gz-dtb
         uses: actions/upload-artifact@v6
         with:
           name: ${{ steps.package.outputs.file_base_name }}
@@ -244,18 +228,18 @@ jobs:
     if: ${{ needs.prepare.outputs.is_all == 'true' }}
     runs-on: ubuntu-22.04
     steps:
-      - name: Download all 3 edition artifacts
+      - name: Download edition artifacts
         uses: actions/download-artifact@v8
         with:
           path: collected
 
-      - name: Gather 3 flashable ZIPs into release bundle
+      - name: Gather flashable ZIPs into release bundle
         run: |
           mkdir -p bundle_zips
           find collected -type f -name "*.zip" -exec cp {} bundle_zips/ \;
           ls -lh bundle_zips/
 
-      - name: Upload combined 3-edition ZIP bundle
+      - name: Upload combined ZIP bundle
         uses: actions/upload-artifact@v6
         with:
           name: ${{ needs.prepare.outputs.clean_name }}_${{ needs.prepare.outputs.build_num }}${{ needs.prepare.outputs.date_str }}_Release

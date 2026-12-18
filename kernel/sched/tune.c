@@ -1020,6 +1020,44 @@ int uclamp_min_pct_for_perf_idx(int idx, int pct)
 EXPORT_SYMBOL(uclamp_min_pct_for_perf_idx);
 #endif
 
+#ifdef CONFIG_HYPER_PROFILES
+#include <linux/hyper_profiles.h>
+
+int hyper_stune_set_group(const char *relpath, int boost, int prefer_idle)
+{
+	struct cgroup_subsys_state *pos_css;
+	char pathbuf[128];
+	const char *p;
+	int ret = -ENOENT;
+
+	if (!relpath || !*relpath)
+		return -EINVAL;
+
+	rcu_read_lock();
+	css_for_each_descendant_pre(pos_css, &root_schedtune.css) {
+		if (cgroup_path(pos_css->cgroup, pathbuf, sizeof(pathbuf)) < 0)
+			continue;
+		p = pathbuf;
+		while (*p == '/')
+			p++;
+		if (!strcmp(p, relpath)) {
+			if (!css_tryget_online(pos_css))
+				break;
+			rcu_read_unlock();
+			ret = boost_write(pos_css, NULL, boost);
+			if (!ret && prefer_idle >= 0)
+				ret = prefer_idle_write(pos_css, NULL,
+							prefer_idle ? 1 : 0);
+			css_put(pos_css);
+			return ret;
+		}
+	}
+	rcu_read_unlock();
+	return ret;
+}
+EXPORT_SYMBOL(hyper_stune_set_group);
+#endif /* CONFIG_HYPER_PROFILES */
+
 /*
  * Initialize the cgroup structures
  */

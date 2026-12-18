@@ -1,0 +1,341 @@
+{
+  // HyperKernel Rosemary — Declarative AROMA-Next Wizard (V26.12-RC7)
+  // Auto-launched from META-INF/com/google/android/ani-wizard.json
+  "schema_version": 1,
+  "title": "HyperKernel Rosemary",
+  "version": "4.19.325",
+  "author": "FinalEditing",
+  "device": "Xiaomi Redmi Note 10S (rosemary)",
+  "theme": "amoled",
+  "accent": "blue",
+  "font": "googlesans",
+  "transition": "slide",
+  "output_prop": "wizard.prop",
+  "output_env": "install.env",
+
+  "probes": [
+    { "key": "device_codename", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" device_codename", "default": "unknown" },
+    { "key": "device_supported", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" device_supported", "default": "0" },
+    { "key": "active_slot", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" slot", "default": "none" },
+    { "key": "boot_mode_label", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" boot_mode_label", "default": "Recovery" },
+    { "key": "battery_pct", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" battery_pct", "default": "unknown" },
+    { "key": "battery_warn", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" battery_warn", "default": "0" },
+    { "key": "kernel_release", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" kernel_release", "default": "unknown" },
+    { "key": "android_ver", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" android_ver", "default": "unknown" },
+    { "key": "rom_info", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" rom_info", "default": "unknown" },
+    { "key": "variant", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" variant", "default": "KazeSU" },
+    { "key": "edition_summary", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" edition_summary", "default": "KazeSU 35076, SUSFS v2.4.0, Hideapps SU ABI v3, NoMount & Native ARM64 KPM" },
+    { "key": "has_payload", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" has_payload", "default": "0" },
+    { "key": "backup_target_dir", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" backup_target_dir", "default": "NONE" },
+    { "key": "backup_writable", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" backup_writable", "default": "0" },
+    { "key": "backup_free_mb", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" backup_free_mb", "default": "0" },
+    { "key": "data_adb_ready", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" data_adb_ready", "default": "0" },
+    { "key": "has_backup", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" has_backup", "default": "0" },
+    { "key": "backup_count", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" backup_count", "default": "0" },
+    { "key": "latest_backup_id", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" latest_backup_id", "default": "none" },
+    { "key": "latest_backup_slot", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" latest_backup_slot", "default": "none" },
+    { "key": "backup_exists_1", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" backup_exists_1", "default": "0" },
+    { "key": "backup_label_1", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" backup_label_1", "default": "" },
+    { "key": "backup_desc_1", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" backup_desc_1", "default": "" },
+    { "key": "backup_exists_2", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" backup_exists_2", "default": "0" },
+    { "key": "backup_label_2", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" backup_label_2", "default": "" },
+    { "key": "backup_desc_2", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" backup_desc_2", "default": "" },
+    { "key": "backup_exists_3", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" backup_exists_3", "default": "0" },
+    { "key": "backup_label_3", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" backup_label_3", "default": "" },
+    { "key": "backup_desc_3", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" backup_desc_3", "default": "" },
+    { "key": "backup_exists_4", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" backup_exists_4", "default": "0" },
+    { "key": "backup_label_4", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" backup_label_4", "default": "" },
+    { "key": "backup_desc_4", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" backup_desc_4", "default": "" },
+    { "key": "backup_exists_5", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" backup_exists_5", "default": "0" },
+    { "key": "backup_label_5", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" backup_label_5", "default": "" },
+    { "key": "backup_desc_5", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" backup_desc_5", "default": "" }
+  ],
+
+  "defaults": {
+    "mode": "backup_flash",
+    "backup_choice": "slot1",
+    "allow_slot_mismatch": "0",
+    "hp_profile": "balanced",
+    "hp_governor": "auto",
+    "hp_install_hook": "1",
+    "hp_auto_switch": "1",
+    "hp_low_batt": "1",
+    "post_action": "exit"
+  },
+
+  "pages": [
+    // Guard banner if launched on an unsupported device (also hard-blocked in installer backend)
+    {
+      "id": "device_guard",
+      "type": "alert",
+      "title": "Unsupported Device Warning",
+      "subtitle": "Detected '{{device_codename}}'. Expected rosemary, rosemary_p, maltose, or secret. Flashing will be safely aborted.",
+      "icon": "@alert",
+      "visible_if": "device_supported == 0"
+    },
+
+    // Step 1: Author Intro, Device Status & Changelog
+    {
+      "id": "welcome",
+      "type": "welcome",
+      "title": "{{wizard_title}} {{wizard_version}}",
+      "subtitle": "By {{wizard_author}}  •  {{variant}} Edition  •  {{boot_mode_label}}",
+      "icon": "@welcome",
+      "text": "<b>Welcome to {{wizard_title}}</b>\nMaintained by <b>{{wizard_author}}</b> (github.com/FinalEditing)\n\n<b>Device Status</b>\n  • Codename: <b>{{device_codename}}</b>   |   Active Slot: <b>{{active_slot}}</b>\n  • Current Kernel: <b>{{kernel_release}}</b>\n  • Battery: <b>{{battery_pct}}%</b>   |   Android: <b>{{android_ver}}</b>\n  • Backup Storage: <b>{{backup_target_dir}}</b> ({{backup_free_mb}} MB free)\n  • Saved Backups Found: <b>{{backup_count}}</b> (latest: {{latest_backup_id}})\n\n<b>Highlights & Changelog</b>\n  • Linux <b>4.19.325</b> for Xiaomi Redmi Note 10S (MT6785T / Helio G95)\n  • <b>hyper_profiles</b>: 8 tuned CPU/PPM, governor, cpuset, uclamp, GED, DVFSRC & VM profiles\n  • <b>{{variant}} Edition</b>: {{edition_summary}}\n  • <b>Safe Backup & Restore</b>: Backs up boot/dtbo/vbmeta with SHA-256 before flashing; re-open this ZIP to restore anytime\n\n<i>Tap Next to view the full changelog and license agreement.</i>",
+      "next_label": "Next"
+    },
+
+    // Optional full changelog viewer
+    {
+      "id": "changelog",
+      "type": "textbox",
+      "title": "Release Changelog",
+      "subtitle": "Full release notes for {{wizard_title}} ({{variant}}).",
+      "icon": "@info",
+      "file": "meta/changelog.txt",
+      "next_label": "Next"
+    },
+
+    // Low battery caution
+    {
+      "id": "battery_warning",
+      "type": "alert",
+      "title": "Low Battery Detected",
+      "subtitle": "Battery is at {{battery_pct}}%. Charging above 20% before flashing or restoring is strongly recommended.",
+      "icon": "@alert",
+      "visible_if": "battery_warn == 1"
+    },
+
+    // Step 2: License & Disclaimer (Mandatory Gate)
+    {
+      "id": "license",
+      "type": "agreebox",
+      "title": "License & Safety Agreement",
+      "subtitle": "Review GPL-2.0 terms and disclaimer before continuing.",
+      "icon": "@info",
+      "file": "meta/license.txt",
+      "agree_label": "I accept the GPL-2.0 license and safety disclaimer",
+      "agree_required": true,
+      "agree_key": "accepted_license",
+      "next_label": "Agree & Next"
+    },
+
+    // Step 3: Backup Old Kernel / Restore Existing Backup / Skip
+    {
+      "id": "mode_select",
+      "type": "selectbox",
+      "title": "Backup & Action Mode",
+      "subtitle": "Back up your old kernel first, or restore a previously saved backup ({{backup_count}} found).",
+      "icon": "@install",
+      "key": "mode",
+      "prop": "mode.prop",
+      "items": [
+        {
+          "id": "backup_flash",
+          "title": "Backup Old Kernel & Flash New Kernel (Recommended)",
+          "desc": "Saves boot/dtbo/vbmeta + SHA-256 manifest to {{backup_target_dir}} before flashing",
+          "default": true
+        },
+        {
+          "id": "restore",
+          "title": "Restore Existing Old Kernel Backup ({{backup_count}} available)",
+          "desc": "Latest: {{latest_backup_id}} (slot {{latest_backup_slot}}) — SHA-256 verified rollback",
+          "visible_if": "has_backup == 1"
+        },
+        {
+          "id": "skip_flash",
+          "title": "Skip Backup & Flash Only (Advanced)",
+          "desc": "Flashes directly without creating a new backup (not recommended)"
+        }
+      ]
+    },
+
+    // Backup Storage Missing Alert (shown only when creating a backup with no persistent path)
+    {
+      "id": "no_storage_warn",
+      "type": "alert",
+      "title": "No Persistent Backup Storage Found",
+      "subtitle": "Encrypted /data or missing SD/OTG detected. Backup will refuse /tmp RAM storage and abort safely. Decrypt /data, insert MicroSD/OTG, or go Back to choose another option.",
+      "icon": "@alert",
+      "visible_if": "mode == backup_flash && backup_writable == 0"
+    },
+
+    // Dry-Run Notice when ZIP has no Image.gz-dtb payload yet
+    {
+      "id": "dry_run_notice",
+      "type": "alert",
+      "title": "Dry-Run Installer Mode",
+      "subtitle": "No Image.gz-dtb payload is bundled in this ZIP. Flash mode will verify backup/config only and will NOT modify boot partitions.",
+      "icon": "@info",
+      "visible_if": "mode != restore && has_payload == 0"
+    },
+
+    // Restore Picker (shown only when mode == restore)
+    {
+      "id": "restore_pick",
+      "type": "selectbox",
+      "title": "Select Backup to Restore",
+      "subtitle": "Choose a saved snapshot (verified against manifest.sha256 before writing).",
+      "icon": "@install",
+      "key": "backup_choice",
+      "prop": "restore.prop",
+      "visible_if": "mode == restore",
+      "items": [
+        { "id": "slot1", "title": "{{backup_label_1}}", "desc": "{{backup_desc_1}}", "visible_if": "backup_exists_1 == 1", "default": true },
+        { "id": "slot2", "title": "{{backup_label_2}}", "desc": "{{backup_desc_2}}", "visible_if": "backup_exists_2 == 1" },
+        { "id": "slot3", "title": "{{backup_label_3}}", "desc": "{{backup_desc_3}}", "visible_if": "backup_exists_3 == 1" },
+        { "id": "slot4", "title": "{{backup_label_4}}", "desc": "{{backup_desc_4}}", "visible_if": "backup_exists_4 == 1" },
+        { "id": "slot5", "title": "{{backup_label_5}}", "desc": "{{backup_desc_5}}", "visible_if": "backup_exists_5 == 1" }
+      ]
+    },
+
+    // Restore Safety Options
+    {
+      "id": "restore_options",
+      "type": "checkbox",
+      "title": "Restore Safety Options",
+      "subtitle": "Slot verification protects against flashing the wrong A/B slot.",
+      "icon": "@customize",
+      "visible_if": "mode == restore",
+      "items": [
+        { "group": true, "title": "Safety Override" },
+        {
+          "key": "allow_slot_mismatch",
+          "title": "Allow restoring backup from a different A/B slot",
+          "desc": "Leave unchecked unless you intentionally want cross-slot restore (active: {{active_slot}})",
+          "default": false
+        }
+      ]
+    },
+
+    // Step 4a: hyper_profiles Default Profile Picker (Flash modes only)
+    {
+      "id": "hp_profile",
+      "type": "selectbox",
+      "title": "Default Performance Profile",
+      "subtitle": "Optional post-boot hyper_profiles preset (applied via /data/adb/service.d if accessible).",
+      "icon": "@customize",
+      "key": "hp_profile",
+      "prop": "profile.prop",
+      "visible_if": "mode != restore",
+      "items": [
+        { "id": "balanced", "title": "balanced (Recommended)", "desc": "Gov: schedutil / schedutil — Daily balanced smoothness and battery", "default": true },
+        { "id": "powersave", "title": "powersave", "desc": "Gov: conservative / conservative — Smooth daily battery saver" },
+        { "id": "ultra_battery", "title": "ultra_battery", "desc": "Gov: conservative / powersave — Maximum endurance emergency mode" },
+        { "id": "performance", "title": "performance", "desc": "Gov: schedutil / ondemand — High responsiveness and multitasking" },
+        { "id": "gaming", "title": "gaming", "desc": "Gov: schedutil / ondemand — Sustained FPS with thermal headroom" },
+        { "id": "gaming_max", "title": "gaming_max", "desc": "Gov: performance / performance — Peak esports clocks (higher heat/drain)" },
+        { "id": "cool_multitask", "title": "cool_multitask", "desc": "Gov: conservative / conservative — Thermal-friendly charging and nav" }
+      ]
+    },
+
+    // Step 4b: CPU Governor Mode (linked per-profile or manual override)
+    {
+      "id": "hp_governor",
+      "type": "selectbox",
+      "title": "CPU Governor Mode",
+      "subtitle": "Keep Auto to switch governors per profile, or lock one governor using each profile's tuned parameters.",
+      "icon": "@customize",
+      "key": "hp_governor",
+      "prop": "governor.prop",
+      "visible_if": "mode != restore",
+      "items": [
+        { "id": "auto", "title": "Auto — Profile-Linked (Recommended)", "desc": "Switches A55/A75 governors & tuned parameters automatically with every profile", "default": true },
+        { "id": "schedutil", "title": "schedutil", "desc": "EAS-aware scaling using each profile's tuned up/down/hispeed/iowait params" },
+        { "id": "conservative", "title": "conservative", "desc": "Gradual battery-friendly ramp using each profile's tuned rate/threshold/step params" },
+        { "id": "ondemand", "title": "ondemand", "desc": "Fast spike scaling using each profile's tuned rate/threshold/factor/bias params" },
+        { "id": "performance", "title": "performance", "desc": "Locks clusters at profile max frequency (zero ramp delay, higher heat/drain)" },
+        { "id": "powersave", "title": "powersave", "desc": "Locks clusters at profile min frequency (maximum idle savings)" }
+      ]
+    },
+
+    // Step 4b: hyper_profiles Automation Options (Flash modes only)
+    {
+      "id": "hp_options",
+      "type": "checkbox",
+      "title": "Profile Automation Options",
+      "subtitle": "Requires writable /data/adb/service.d (current state: {{data_adb_ready|0}}).",
+      "icon": "@apps",
+      "visible_if": "mode != restore",
+      "items": [
+        { "group": true, "title": "hyper_profiles Boot Hook" },
+        {
+          "key": "hp_install_hook",
+          "title": "Install /data/adb/service.d/99_hyper_profiles.sh",
+          "desc": "Applies selected profile automatically after boot_completed=1 (skipped safely if /data/adb is unavailable)",
+          "default": true
+        },
+        {
+          "key": "hp_auto_switch",
+          "title": "Enable screen-off auto-switch",
+          "desc": "Switches to screen_off profile when display blanks and restores your profile on wake",
+          "default": true
+        },
+        {
+          "key": "hp_low_batt",
+          "title": "Enable low-battery fallback (<= 15%)",
+          "desc": "Drops to powersave while discharging at or below 15% and recovers when charging",
+          "default": true
+        }
+      ]
+    },
+
+    // Step 5: Review Summary
+    {
+      "id": "review",
+      "type": "summary",
+      "title": "Review & Confirm",
+      "subtitle": "Verify your choices before executing on {{device_codename}} ({{active_slot}}).",
+      "icon": "@info",
+      "keys": [
+        "mode",
+        "backup_choice",
+        "allow_slot_mismatch",
+        "hp_profile",
+        "hp_governor",
+        "hp_install_hook",
+        "hp_auto_switch",
+        "hp_low_batt",
+        "accepted_license"
+      ],
+      "next_label": "Execute"
+    },
+
+    // Step 6: Live Execution (Backup + AnyKernel3 Flash, or SHA-256 Verified Restore)
+    {
+      "id": "flash",
+      "type": "install",
+      "title": "Executing Operation",
+      "subtitle": "Running {{mode}} on {{device_codename}} (slot {{active_slot}})...",
+      "finish_text": "Operation finished. Review the log below, then tap Next.",
+      "icon": "@install"
+    },
+
+    // Post-Execution Menu
+    {
+      "id": "post_menu",
+      "type": "menubox",
+      "title": "Finished",
+      "subtitle": "Choose what to do next (status code: {{install_status|0}}).",
+      "icon": "@welcome",
+      "key": "post_action",
+      "items": [
+        { "id": "exit", "title": "Stay in Recovery", "desc": "Close installer and return to Recovery menu", "icon": "@info" },
+        { "id": "reboot_system", "title": "Reboot System", "desc": "Boot into Android now", "icon": "@welcome" },
+        { "id": "reboot_recovery", "title": "Reboot Recovery", "desc": "Restart back into custom Recovery", "icon": "@install" }
+      ]
+    },
+    {
+      "id": "do_reboot_system",
+      "type": "reboot",
+      "target": "",
+      "visible_if": "post_action == reboot_system"
+    },
+    {
+      "id": "do_reboot_recovery",
+      "type": "reboot",
+      "target": "recovery",
+      "visible_if": "post_action == reboot_recovery"
+    }
+  ]
+}

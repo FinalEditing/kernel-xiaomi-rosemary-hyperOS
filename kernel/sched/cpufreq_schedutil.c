@@ -26,6 +26,10 @@ struct sugov_tunables {
 	struct gov_attr_set	attr_set;
 	unsigned int		up_rate_limit_us;
 	unsigned int		down_rate_limit_us;
+	unsigned int		hispeed_load;
+	unsigned int		hispeed_freq;
+	bool			iowait_boost_enable;
+	unsigned int		iowait_boost_max;
 };
 
 struct sugov_policy {
@@ -429,8 +433,17 @@ static void sugov_iowait_boost(struct sugov_cpu *sg_cpu, u64 time,
 			       unsigned int flags)
 {
 	bool set_iowait_boost = flags & SCHED_CPUFREQ_IOWAIT;
+	struct sugov_tunables *tunables = sg_cpu->sg_policy->tunables;
+	unsigned int boost_max;
 
-	/* Reset boost if the CPU appears to have been idle enough */
+	/* Reset boost if disabled or CPU appears to have been idle enough */
+	if (tunables && (!tunables->iowait_boost_enable ||
+			 !tunables->iowait_boost_max)) {
+		sg_cpu->iowait_boost = 0;
+		sg_cpu->iowait_boost_pending = false;
+		return;
+	}
+
 	if (sg_cpu->iowait_boost &&
 	    sugov_iowait_reset(sg_cpu, time, set_iowait_boost))
 		return;
@@ -444,16 +457,20 @@ static void sugov_iowait_boost(struct sugov_cpu *sg_cpu, u64 time,
 		return;
 	sg_cpu->iowait_boost_pending = true;
 
+	boost_max = tunables ?
+		min_t(unsigned int, tunables->iowait_boost_max, SCHED_CAPACITY_SCALE) :
+		SCHED_CAPACITY_SCALE;
+
 	/* Double the boost at each request */
 	if (sg_cpu->iowait_boost) {
 		sg_cpu->iowait_boost =
-			min_t(unsigned int, sg_cpu->iowait_boost << 1, SCHED_CAPACITY_SCALE);
+			min_t(unsigned int, sg_cpu->iowait_boost << 1, boost_max);
 
 		return;
 	}
 
-	/* First wakeup after IO: start with minimum boost */
-	sg_cpu->iowait_boost = sg_cpu->min;
+	/* First wakeup after IO: start with minimum boost (clamped to cap) */
+	sg_cpu->iowait_boost = min_t(unsigned int, sg_cpu->min, boost_max);
 }
 
 /**
@@ -475,14 +492,45 @@ static void sugov_iowait_boost(struct sugov_cpu *sg_cpu, u64 time,
  * This mechanism is designed to boost high frequently IO waiting tasks, while
  * being more conservative on tasks which does sporadic IO operations.
  */
+static inline unsigned int sugov_apply_hispeed(struct sugov_policy *sg_policy,
+					       unsigned long util,
+					       unsigned long max,
+					       unsigned int next_f)
+{
+	struct sugov_tunables *tunables = sg_policy->tunables;
+	struct cpufreq_policy *policy = sg_policy->policy;
+	unsigned int hispeed_f;
+
+	if (!tunables || !max)
+		return next_f;
+
+	if (tunables->hispeed_load && tunables->hispeed_freq &&
+	    util * 100 >= max * tunables->hispeed_load) {
+		hispeed_f = cpufreq_driver_resolve_freq(policy,
+							tunables->hispeed_freq);
+		if (next_f < hispeed_f)
+			next_f = hispeed_f;
+	}
+
+	return next_f;
+}
+
 static unsigned long sugov_iowait_apply(struct sugov_cpu *sg_cpu, u64 time,
 					unsigned long util, unsigned long max)
 {
+	struct sugov_tunables *tunables = sg_cpu->sg_policy->tunables;
 	unsigned long boost;
 
 	/* No boost currently required */
 	if (!sg_cpu->iowait_boost)
 		return util;
+
+	if (tunables && (!tunables->iowait_boost_enable ||
+			 !tunables->iowait_boost_max)) {
+		sg_cpu->iowait_boost = 0;
+		sg_cpu->iowait_boost_pending = false;
+		return util;
+	}
 
 	/* Reset boost if the CPU appears to have been idle enough */
 	if (sugov_iowait_reset(sg_cpu, time, false))
@@ -505,6 +553,11 @@ static unsigned long sugov_iowait_apply(struct sugov_cpu *sg_cpu, u64 time,
 	 * @util is already in capacity scale; convert iowait_boost
 	 * into the same scale so we can compare.
 	 */
+	if (tunables && sg_cpu->iowait_boost > tunables->iowait_boost_max)
+		sg_cpu->iowait_boost =
+			min_t(unsigned int, tunables->iowait_boost_max,
+			      SCHED_CAPACITY_SCALE);
+
 	boost = (sg_cpu->iowait_boost * max) >> SCHED_CAPACITY_SHIFT;
 	return max(boost, util);
 }
@@ -573,6 +626,7 @@ static void sugov_update_single(struct update_util_data *hook, u64 time,
 	trace_schedutil_uclamp_util(policy->cpu, util);
 #endif
 	next_f = get_next_freq(sg_policy, util, max);
+	next_f = sugov_apply_hispeed(sg_policy, util, max, next_f);
 	/*
 	 * Do not reduce the frequency if the CPU has not been idle
 	 * recently, as the reduction is likely to be premature then.
@@ -639,6 +693,7 @@ static unsigned int sugov_next_freq_shared(struct sugov_cpu *sg_cpu, u64 time)
 	}
 
 	next_f = get_next_freq(sg_policy, util, max);
+	next_f = sugov_apply_hispeed(sg_policy, util, max, next_f);
 
 #ifdef CONFIG_MTK_TINYSYS_SSPM_SUPPORT
 	cid = arch_cpu_cluster_id(policy->cpu);
@@ -796,12 +851,101 @@ static ssize_t down_rate_limit_us_store(struct gov_attr_set *attr_set,
 	return count;
 }
 
+static ssize_t hispeed_load_show(struct gov_attr_set *attr_set, char *buf)
+{
+	struct sugov_tunables *tunables = to_sugov_tunables(attr_set);
+
+	return sprintf(buf, "%u\n", tunables->hispeed_load);
+}
+
+static ssize_t hispeed_load_store(struct gov_attr_set *attr_set,
+				  const char *buf, size_t count)
+{
+	struct sugov_tunables *tunables = to_sugov_tunables(attr_set);
+	unsigned int val;
+
+	if (kstrtouint(buf, 10, &val) || val > 100)
+		return -EINVAL;
+
+	tunables->hispeed_load = val;
+	return count;
+}
+
+static ssize_t hispeed_freq_show(struct gov_attr_set *attr_set, char *buf)
+{
+	struct sugov_tunables *tunables = to_sugov_tunables(attr_set);
+
+	return sprintf(buf, "%u\n", tunables->hispeed_freq);
+}
+
+static ssize_t hispeed_freq_store(struct gov_attr_set *attr_set,
+				  const char *buf, size_t count)
+{
+	struct sugov_tunables *tunables = to_sugov_tunables(attr_set);
+	unsigned int val;
+
+	if (kstrtouint(buf, 10, &val))
+		return -EINVAL;
+
+	tunables->hispeed_freq = val;
+	return count;
+}
+
+static ssize_t iowait_boost_enable_show(struct gov_attr_set *attr_set,
+					char *buf)
+{
+	struct sugov_tunables *tunables = to_sugov_tunables(attr_set);
+
+	return sprintf(buf, "%u\n", tunables->iowait_boost_enable ? 1 : 0);
+}
+
+static ssize_t iowait_boost_enable_store(struct gov_attr_set *attr_set,
+					 const char *buf, size_t count)
+{
+	struct sugov_tunables *tunables = to_sugov_tunables(attr_set);
+	bool val;
+
+	if (kstrtobool(buf, &val))
+		return -EINVAL;
+
+	tunables->iowait_boost_enable = val;
+	return count;
+}
+
+static ssize_t iowait_boost_max_show(struct gov_attr_set *attr_set, char *buf)
+{
+	struct sugov_tunables *tunables = to_sugov_tunables(attr_set);
+
+	return sprintf(buf, "%u\n", tunables->iowait_boost_max);
+}
+
+static ssize_t iowait_boost_max_store(struct gov_attr_set *attr_set,
+				      const char *buf, size_t count)
+{
+	struct sugov_tunables *tunables = to_sugov_tunables(attr_set);
+	unsigned int val;
+
+	if (kstrtouint(buf, 10, &val) || val > SCHED_CAPACITY_SCALE)
+		return -EINVAL;
+
+	tunables->iowait_boost_max = val;
+	return count;
+}
+
 static struct governor_attr up_rate_limit_us = __ATTR_RW(up_rate_limit_us);
 static struct governor_attr down_rate_limit_us = __ATTR_RW(down_rate_limit_us);
+static struct governor_attr hispeed_load = __ATTR_RW(hispeed_load);
+static struct governor_attr hispeed_freq = __ATTR_RW(hispeed_freq);
+static struct governor_attr iowait_boost_enable = __ATTR_RW(iowait_boost_enable);
+static struct governor_attr iowait_boost_max = __ATTR_RW(iowait_boost_max);
 
 static struct attribute *sugov_attributes[] = {
 	&up_rate_limit_us.attr,
 	&down_rate_limit_us.attr,
+	&hispeed_load.attr,
+	&hispeed_freq.attr,
+	&iowait_boost_enable.attr,
+	&iowait_boost_max.attr,
 	NULL
 };
 
@@ -821,6 +965,106 @@ static struct kobj_type sugov_tunables_ktype = {
 /********************** cpufreq governor interface *********************/
 
 struct cpufreq_governor schedutil_gov;
+
+int schedutil_set_tunables_ext(int cpu, unsigned int up_us,
+			       unsigned int down_us,
+			       unsigned int hispeed_load_val,
+			       unsigned int hispeed_freq_val,
+			       bool iowait_en,
+			       unsigned int iowait_max)
+{
+	struct cpufreq_policy *policy;
+	struct sugov_policy *sg_policy;
+	struct sugov_tunables *tunables;
+	struct gov_attr_set *attr_set;
+
+	policy = cpufreq_cpu_get(cpu);
+	if (!policy)
+		return -ENODEV;
+
+	if (policy->governor != &schedutil_gov || !policy->governor_data) {
+		cpufreq_cpu_put(policy);
+		return -EINVAL;
+	}
+
+	sg_policy = policy->governor_data;
+	tunables = sg_policy->tunables;
+	if (!tunables) {
+		cpufreq_cpu_put(policy);
+		return -EINVAL;
+	}
+
+	attr_set = &tunables->attr_set;
+	mutex_lock(&attr_set->update_lock);
+
+	tunables->up_rate_limit_us = up_us;
+	tunables->down_rate_limit_us = down_us;
+	tunables->hispeed_load = min_t(unsigned int, hispeed_load_val, 100);
+	tunables->hispeed_freq = hispeed_freq_val;
+	tunables->iowait_boost_enable = iowait_en;
+	tunables->iowait_boost_max = min_t(unsigned int, iowait_max,
+					   SCHED_CAPACITY_SCALE);
+
+	list_for_each_entry(sg_policy, &attr_set->policy_list, tunables_hook) {
+		sg_policy->up_rate_delay_ns = up_us * NSEC_PER_USEC;
+		sg_policy->down_rate_delay_ns = down_us * NSEC_PER_USEC;
+		update_min_rate_limit_ns(sg_policy);
+	}
+
+	mutex_unlock(&attr_set->update_lock);
+	cpufreq_cpu_put(policy);
+	return 0;
+}
+EXPORT_SYMBOL(schedutil_set_tunables_ext);
+
+int schedutil_get_tunables_ext(int cpu, unsigned int *up_us,
+			       unsigned int *down_us,
+			       unsigned int *hispeed_load_val,
+			       unsigned int *hispeed_freq_val,
+			       bool *iowait_en,
+			       unsigned int *iowait_max)
+{
+	struct cpufreq_policy *policy;
+	struct sugov_policy *sg_policy;
+	struct sugov_tunables *tunables;
+	struct gov_attr_set *attr_set;
+
+	policy = cpufreq_cpu_get(cpu);
+	if (!policy)
+		return -ENODEV;
+
+	if (policy->governor != &schedutil_gov || !policy->governor_data) {
+		cpufreq_cpu_put(policy);
+		return -EINVAL;
+	}
+
+	sg_policy = policy->governor_data;
+	tunables = sg_policy->tunables;
+	if (!tunables) {
+		cpufreq_cpu_put(policy);
+		return -EINVAL;
+	}
+
+	attr_set = &tunables->attr_set;
+	mutex_lock(&attr_set->update_lock);
+	if (up_us)
+		*up_us = tunables->up_rate_limit_us;
+	if (down_us)
+		*down_us = tunables->down_rate_limit_us;
+	if (hispeed_load_val)
+		*hispeed_load_val = tunables->hispeed_load;
+	if (hispeed_freq_val)
+		*hispeed_freq_val = tunables->hispeed_freq;
+	if (iowait_en)
+		*iowait_en = tunables->iowait_boost_enable;
+	if (iowait_max)
+		*iowait_max = tunables->iowait_boost_max;
+	mutex_unlock(&attr_set->update_lock);
+
+	cpufreq_cpu_put(policy);
+	return 0;
+}
+EXPORT_SYMBOL(schedutil_get_tunables_ext);
 
 int schedutil_set_down_rate_limit_us(int cpu, unsigned int rate_limit_us)
 {
@@ -1047,6 +1291,10 @@ static int sugov_init(struct cpufreq_policy *policy)
 
 	tunables->up_rate_limit_us = cpufreq_policy_transition_delay_us(policy);
 	tunables->down_rate_limit_us = cpufreq_policy_transition_delay_us(policy);
+	tunables->hispeed_load = 0;
+	tunables->hispeed_freq = 0;
+	tunables->iowait_boost_enable = true;
+	tunables->iowait_boost_max = SCHED_CAPACITY_SCALE;
 
 	policy->governor_data = sg_policy;
 	sg_policy->tunables = tunables;

@@ -390,3 +390,22 @@ int ktch_suspend(void)
 
 	return 0;
 }
+
+#ifdef CONFIG_HYPER_PROFILES
+#include <linux/hyper_profiles.h>
+
+void hyper_ktch_set_profile(int enable, int target_freq_khz)
+{
+	unsigned long flags;
+
+	spin_lock_irqsave(&ktchboost.touch_lock, flags);
+	ktch_mgr_enable = enable ? 1 : 0;
+	if (enable && target_freq_khz > 0)
+		ktch_mgr_freq = min_t(int, target_freq_khz, MAX_FREQ);
+	spin_unlock_irqrestore(&ktchboost.touch_lock, flags);
+
+	if (!enable)
+		set_freq(0, 0, -1);
+}
+EXPORT_SYMBOL(hyper_ktch_set_profile);
+#endif /* CONFIG_HYPER_PROFILES */

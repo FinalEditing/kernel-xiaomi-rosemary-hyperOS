@@ -2405,3 +2405,61 @@ module_param(g_gpu_timer_based_emu, uint, 0644);
 module_param(gpu_bw_err_debug, uint, 0644);
 #endif
 
+#ifdef CONFIG_HYPER_PROFILES
+#include <linux/hyper_profiles.h>
+
+void hyper_ged_apply_profile(const struct hyper_ged_cfg *cfg)
+{
+#ifdef ENABLE_COMMON_DVFS
+	unsigned int table_num;
+	unsigned int max_level;
+	unsigned int min_idx, max_idx;
+
+	if (!cfg)
+		return;
+
+	table_num = mt_gpufreq_get_dvfs_table_num();
+	if (!table_num)
+		return;
+
+	max_level = table_num - 1;
+	min_idx = min_t(unsigned int, cfg->min_opp_idx, max_level);
+	max_idx = min_t(unsigned int, cfg->max_opp_idx, max_level);
+
+	/* Lower OPP index means higher frequency */
+	if (max_idx > min_idx)
+		max_idx = min_idx;
+
+	/* Lift ceiling before raising floor; lower floor before capping */
+	if (max_idx < g_cust_upbound_freq_id) {
+		ged_dvfs_custom_ceiling_gpu_freq(max_idx);
+		ged_dvfs_set_bottom_gpu_freq(max_level - min_idx);
+		ged_dvfs_custom_boost_gpu_freq(min_idx);
+	} else {
+		ged_dvfs_set_bottom_gpu_freq(max_level - min_idx);
+		ged_dvfs_custom_boost_gpu_freq(min_idx);
+		ged_dvfs_custom_ceiling_gpu_freq(max_idx);
+	}
+
+	ged_dvfs_set_tuning_mode((GED_DVFS_TUNING_MODE)cfg->tuning_mode);
+
+#if (defined(GED_ENABLE_FB_DVFS) && defined(GED_ENABLE_DYNAMIC_DVFS_MARGIN))
+	ged_dvfs_margin_value(cfg->dvfs_margin_value);
+#endif
+#ifdef GED_ENABLE_TIMER_BASED_DVFS_MARGIN
+	ged_timer_base_dvfs_margin(cfg->timer_base_dvfs_margin);
+#endif
+#ifdef GED_CONFIGURE_LOADING_BASE_DVFS_STEP
+	ged_loading_base_dvfs_step(cfg->loading_base_dvfs_step);
+#endif
+#endif /* ENABLE_COMMON_DVFS */
+
+	hyper_ged_kpi_set_profile(cfg->gx_game_mode, cfg->gx_boost_on,
+				  cfg->gx_force_cpu_boost);
+	hyper_ged_bridge_set_boost(cfg->ged_boost_enable);
+	hyper_ged_fence_set_profile(cfg->ged_smart_boost,
+				    cfg->ged_monitor_3d_fence_disable);
+}
+EXPORT_SYMBOL(hyper_ged_apply_profile);
+#endif /* CONFIG_HYPER_PROFILES */
+

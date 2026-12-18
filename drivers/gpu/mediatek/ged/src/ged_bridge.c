@@ -244,3 +244,13 @@ int ged_bridge_query_gpu_dvfs_info(
 //-----------------------------------------------------------------------------
 module_param(ged_boost_enable, uint, 0644);
 module_param(ged_force_mdp_enable, int, 0644);
+
+#ifdef CONFIG_HYPER_PROFILES
+#include <linux/hyper_profiles.h>
+
+void hyper_ged_bridge_set_boost(int enable)
+{
+	ged_boost_enable = enable ? 1 : 0;
+}
+EXPORT_SYMBOL(hyper_ged_bridge_set_boost);
+#endif /* CONFIG_HYPER_PROFILES */

@@ -542,6 +542,9 @@ static int __init ppm_sysboost_policy_init(void)
 		case BOOST_BY_XM_THERMAL:
 			sysboost_data[i].user_name = "XM_THERM";
 			break;
+		case BOOST_BY_HYPER_PROFILE:
+			sysboost_data[i].user_name = "HYPER_PROF";
+			break;
 		case BOOST_BY_UT:
 		default:
 			sysboost_data[i].user_name = "UT";

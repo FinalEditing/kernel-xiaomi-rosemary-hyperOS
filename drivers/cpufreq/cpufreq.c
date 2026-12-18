@@ -2638,3 +2638,44 @@ static int __init cpufreq_core_init(void)
 }
 module_param(off, int, 0444);
 core_initcall(cpufreq_core_init);
+
+#ifdef CONFIG_HYPER_PROFILES
+#include <linux/hyper_profiles.h>
+
+int hyper_cpufreq_set_governor(int cpu, const char *gov_name)
+{
+	struct cpufreq_policy *policy;
+	struct cpufreq_policy new_policy;
+	char str_governor[CPUFREQ_NAME_LEN];
+	int ret = 0;
+
+	if (!gov_name || !*gov_name)
+		return -EINVAL;
+
+	policy = cpufreq_cpu_get(cpu);
+	if (!policy)
+		return -ENODEV;
+
+	strlcpy(str_governor, gov_name, sizeof(str_governor));
+
+	down_write(&policy->rwsem);
+	if (policy->governor && !strcmp(policy->governor->name, str_governor))
+		goto out_unlock;
+
+	memcpy(&new_policy, policy, sizeof(*policy));
+	if (cpufreq_parse_governor(str_governor, &new_policy)) {
+		ret = -EINVAL;
+		goto out_unlock;
+	}
+
+	ret = cpufreq_set_policy(policy, &new_policy);
+	if (new_policy.governor)
+		module_put(new_policy.governor->owner);
+
+out_unlock:
+	up_write(&policy->rwsem);
+	cpufreq_cpu_put(policy);
+	return ret;
+}
+EXPORT_SYMBOL(hyper_cpufreq_set_governor);
+#endif /* CONFIG_HYPER_PROFILES */

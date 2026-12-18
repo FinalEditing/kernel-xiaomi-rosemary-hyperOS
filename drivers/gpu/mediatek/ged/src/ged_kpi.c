@@ -2744,3 +2744,17 @@ GED_ERROR ged_kpi_set_gift_target_pid(int pid)
 	return GED_OK;
 }
 EXPORT_SYMBOL(ged_kpi_set_gift_target_pid);
+
+#ifdef CONFIG_HYPER_PROFILES
+#include <linux/hyper_profiles.h>
+
+void hyper_ged_kpi_set_profile(int game_mode, int boost_on, int force_cpu_boost)
+{
+	gx_game_mode = game_mode ? 1 : 0;
+	gx_boost_on = boost_on ? 1 : 0;
+#ifdef GED_KPI_CPU_BOOST
+	gx_force_cpu_boost = force_cpu_boost ? 1 : 0;
+#endif
+}
+EXPORT_SYMBOL(hyper_ged_kpi_set_profile);
+#endif /* CONFIG_HYPER_PROFILES */

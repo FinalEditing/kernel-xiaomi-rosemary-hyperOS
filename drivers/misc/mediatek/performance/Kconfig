@@ -77,3 +77,5 @@ config MTK_FRS
 	  target fps by thermal.
 	  If you are not sure about this, set n.
 
+source "drivers/misc/mediatek/performance/hyper_profiles/Kconfig"
+

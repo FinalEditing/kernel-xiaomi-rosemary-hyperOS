@@ -344,6 +344,16 @@ static int __init gbe_common_init(void)
 module_init(gbe_common_init);
 module_exit(gbe_common_exit);
 
+#ifdef CONFIG_HYPER_PROFILES
+#include <linux/hyper_profiles.h>
+
+void hyper_gbe_set_boost(int enable)
+{
+	gbe_boost(KIR_HYPER_PROFILE, enable ? 1 : 0);
+}
+EXPORT_SYMBOL(hyper_gbe_set_boost);
+#endif /* CONFIG_HYPER_PROFILES */
+
 MODULE_LICENSE("GPL");
 MODULE_DESCRIPTION("MediaTek GBE");
 MODULE_AUTHOR("MediaTek Inc.");

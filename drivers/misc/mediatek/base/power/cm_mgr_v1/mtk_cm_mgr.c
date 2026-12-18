@@ -1772,4 +1772,18 @@ int __init cm_mgr_module_init(void)
 
 late_initcall(cm_mgr_module_init);
 
+#ifdef CONFIG_HYPER_PROFILES
+#include <linux/hyper_profiles.h>
+
+void hyper_cm_mgr_set_profile(int enable, int disable_fb)
+{
+	cm_mgr_enable_fn(enable ? 1 : 0);
+	cm_mgr_disable_fb = disable_fb ? 1 : 0;
+#if defined(CONFIG_MTK_TINYSYS_SSPM_SUPPORT) && defined(USE_CM_MGR_AT_SSPM)
+	cm_mgr_to_sspm_command(IPI_CM_MGR_DISABLE_FB, cm_mgr_disable_fb);
+#endif
+}
+EXPORT_SYMBOL(hyper_cm_mgr_set_profile);
+#endif /* CONFIG_HYPER_PROFILES */
+
 MODULE_DESCRIPTION("CM Manager Driver v0.1");

@@ -1178,6 +1178,11 @@ PHONY += $(vmlinux-dirs)
 $(vmlinux-dirs): prepare scripts
 	$(Q)$(MAKE) $(build)=$@ need-builtin=1
 
+ifdef CONFIG_KSU
+# drivers/kernelsu/selinux/*.o include generated $(objtree)/security/selinux/flask.h
+drivers: security
+endif
+
 define filechk_kernel.release
 	echo "$(KERNELVERSION)$$($(CONFIG_SHELL) $(srctree)/scripts/setlocalversion \
 		$(srctree) $(BRANCH) $(KMI_GENERATION))"

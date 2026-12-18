@@ -1,0 +1,29 @@
+HyperKernel Rosemary (4.19.325) — Changelog
+=============================================
+
+[Current Release]
++ Modern Touch GUI Installer powered by AROMA-Next-Installer V26.12-RC7
+  + AnyKernel3 backend (supports Recovery Touch GUI, DRM/fbdev, and
+  automatic Volume-Key fallback).
++ Full wizard navigation (Back / Next) with Author Intro, Changelog,
+  and mandatory GPL-2.0 License Agreement gate.
++ Safe Pre-Flash Kernel Backup & Recovery Restore:
+  + Dumps boot, dtbo, vbmeta (+ vbmeta_system/vendor if present) for
+    the active A/B slot with metadata.env and SHA-256 manifest.
+  + Re-opening this exact ZIP automatically detects saved backups and
+    lets you restore your old kernel with pre-write and read-back
+    SHA-256 verification.
++ In-kernel hyper_profiles v1.1 (8 profiles linked with CPU governors):
+  + balanced (schedutil/schedutil), powersave (conservative/conservative),
+    ultra_battery (conservative/powersave), performance (schedutil/ondemand),
+    gaming (schedutil/ondemand), gaming_max (performance/performance),
+    cool_multitask (conservative/conservative), screen_off (powersave/powersave)
+  + Each profile applies tuned governor parameters + optional
+    governor_override (auto|schedutil|conservative|ondemand|performance|powersave)
+  + Live read-back in /sys/kernel/hyper_profiles/governor_params
++ KazeSU Edition features (omitted in Vanilla edition):
+  + Vendored KazeSU (35076) pinned to Rosemary Manager signature
+  + SUSFS v2.4.0 with runtime verification & PRIORITY_UID_FILTER
+  + Hideapps SU ABI v3 & True Stock SELinux Hide
+  + NoMount, Stealth, Disable-Safemode, Manual-SU
+  + Native ARM64 KPM Runtime ported to Linux 4.19.325

@@ -7960,6 +7960,113 @@ static u64 cpu_uclamp_ls_read_u64(struct cgroup_subsys_state *css,
 
 	return (u64) tg->latency_sensitive;
 }
+
+#if defined(CONFIG_HYPER_PROFILES) && !defined(CONFIG_SCHED_TUNE)
+#include <linux/hyper_profiles.h>
+
+int hyper_uclamp_set_group(const char *relpath, unsigned int min_pct,
+			   unsigned int max_pct, int latency_sensitive)
+{
+	struct cgroup_subsys_state *pos_css;
+	struct task_group *tg = NULL;
+	char pathbuf[128];
+	const char *p;
+	unsigned int util_min, util_max;
+	unsigned int pct_min, pct_max;
+	int pathlen;
+	int ret = -ENOENT;
+
+	if (!relpath || !*relpath)
+		return -EINVAL;
+	if (min_pct > 100 || max_pct > 100 || min_pct > max_pct)
+		return -ERANGE;
+
+	static_branch_enable(&sched_uclamp_used);
+
+	pct_min = min_pct * POW10(UCLAMP_PERCENT_SHIFT);
+	pct_max = max_pct * POW10(UCLAMP_PERCENT_SHIFT);
+	util_min = (min_pct == 100) ? SCHED_CAPACITY_SCALE :
+		DIV_ROUND_CLOSEST_ULL((u64)pct_min << SCHED_CAPACITY_SHIFT,
+				      UCLAMP_PERCENT_SCALE);
+	util_max = (max_pct == 100) ? SCHED_CAPACITY_SCALE :
+		DIV_ROUND_CLOSEST_ULL((u64)pct_max << SCHED_CAPACITY_SHIFT,
+				      UCLAMP_PERCENT_SCALE);
+
+	mutex_lock(&uclamp_mutex);
+	rcu_read_lock();
+	css_for_each_descendant_pre(pos_css, &root_task_group.css) {
+		if (pos_css == &root_task_group.css)
+			continue;
+		pathlen = cgroup_path(pos_css->cgroup, pathbuf,
+				      sizeof(pathbuf));
+		if (pathlen < 0 || pathlen >= sizeof(pathbuf))
+			continue;
+		p = pathbuf;
+		while (*p == '/')
+			p++;
+		if (!strcmp(p, relpath)) {
+			tg = css_tg(pos_css);
+			if (tg->uclamp_req[UCLAMP_MIN].value != util_min)
+				uclamp_se_set(&tg->uclamp_req[UCLAMP_MIN],
+					      util_min, false);
+			if (tg->uclamp_req[UCLAMP_MAX].value != util_max)
+				uclamp_se_set(&tg->uclamp_req[UCLAMP_MAX],
+					      util_max, false);
+			tg->uclamp_pct[UCLAMP_MIN] = pct_min;
+			tg->uclamp_pct[UCLAMP_MAX] = pct_max;
+			if (latency_sensitive >= 0)
+				tg->latency_sensitive =
+					latency_sensitive ? 1 : 0;
+			cpu_util_update_eff(pos_css);
+			ret = 0;
+			break;
+		}
+	}
+	rcu_read_unlock();
+	mutex_unlock(&uclamp_mutex);
+
+	return ret;
+}
+EXPORT_SYMBOL(hyper_uclamp_set_group);
+
+int hyper_uclamp_set_global(unsigned int util_min, unsigned int util_max,
+			    unsigned int util_min_rt)
+{
+	bool update_root_tg = false;
+	bool update_rt = false;
+
+	if (util_min > util_max || util_max > SCHED_CAPACITY_SCALE ||
+	    util_min_rt > SCHED_CAPACITY_SCALE)
+		return -EINVAL;
+
+	static_branch_enable(&sched_uclamp_used);
+
+	mutex_lock(&uclamp_mutex);
+	if (sysctl_sched_uclamp_util_min != util_min) {
+		sysctl_sched_uclamp_util_min = util_min;
+		uclamp_se_set(&uclamp_default[UCLAMP_MIN], util_min, false);
+		update_root_tg = true;
+	}
+	if (sysctl_sched_uclamp_util_max != util_max) {
+		sysctl_sched_uclamp_util_max = util_max;
+		uclamp_se_set(&uclamp_default[UCLAMP_MAX], util_max, false);
+		update_root_tg = true;
+	}
+	if (update_root_tg)
+		uclamp_update_root_tg();
+
+	if (sysctl_sched_uclamp_util_min_rt_default != util_min_rt) {
+		sysctl_sched_uclamp_util_min_rt_default = util_min_rt;
+		update_rt = true;
+	}
+	if (update_rt)
+		uclamp_sync_util_min_rt_default();
+	mutex_unlock(&uclamp_mutex);
+
+	return 0;
+}
+EXPORT_SYMBOL(hyper_uclamp_set_global);
+#endif /* CONFIG_HYPER_PROFILES && !CONFIG_SCHED_TUNE */
 #endif /* CONFIG_UCLAMP_TASK_GROUP */
 
 #ifdef CONFIG_FAIR_GROUP_SCHED

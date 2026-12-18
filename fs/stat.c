@@ -17,9 +17,18 @@
 #include <linux/syscalls.h>
 #include <linux/pagemap.h>
 #include <linux/compat.h>
+#ifdef CONFIG_KSU_SUSFS
+#include <linux/susfs_def.h>
+#endif
+#include <linux/ksu_hideapps.h>
 
 #include <linux/uaccess.h>
 #include <asm/unistd.h>
+
+#ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
+extern bool susfs_is_inode_sus_kstat(struct inode *inode, bool *out_is_fuse);
+extern void susfs_sus_kstat_spoof_generic_fillattr(struct inode *inode, struct kstat *stat, u32 result_mask);
+#endif
 
 /**
  * generic_fillattr - Fill in the basic attributes from the inode struct
@@ -66,8 +75,38 @@ EXPORT_SYMBOL(generic_fillattr);
  * filehandle lookup code, which uses only the inode number and returns no
  * attributes to any user.  Any other code probably wants vfs_getattr.
  */
-int vfs_getattr_nosec(const struct path *path, struct kstat *stat,
-		      u32 request_mask, unsigned int query_flags)
+#ifdef CONFIG_KSU
+static inline void ksu_normalize_tmp_kstat(const struct path *path,
+					   struct kstat *stat)
+{
+	char buf[64];
+	char *resolved;
+
+	if (likely(!S_ISDIR(stat->mode) || stat->ino < 10000))
+		return;
+	if (likely(path->dentry->d_name.len != 3 ||
+		   memcmp(path->dentry->d_name.name, "tmp", 3) != 0))
+		return;
+	if (likely(!path->dentry->d_parent ||
+		   path->dentry->d_parent->d_name.len != 5 ||
+		   memcmp(path->dentry->d_parent->d_name.name, "local", 5) != 0))
+		return;
+	if (!ksu_hideapps_is_current_hidden(KSU_HIDEAPP_FLAG_VFS_AUTO_HIDE))
+		return;
+
+	resolved = d_path(path, buf, sizeof(buf));
+	if (!IS_ERR(resolved) && strcmp(resolved, "/data/local/tmp") == 0)
+		stat->ino = 128;
+}
+#else
+static inline void ksu_normalize_tmp_kstat(const struct path *path,
+					   struct kstat *stat)
+{
+}
+#endif
+
+static int vfs_getattr_nosec_raw(const struct path *path, struct kstat *stat,
+				 u32 request_mask, unsigned int query_flags)
 {
 	struct inode *inode = d_backing_inode(path->dentry);
 
@@ -75,12 +114,64 @@ int vfs_getattr_nosec(const struct path *path, struct kstat *stat,
 	stat->result_mask |= STATX_BASIC_STATS;
 	request_mask &= STATX_ALL;
 	query_flags &= KSTAT_QUERY_FLAGS;
+
+#ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
+	if (susfs_is_current_app_uid()) {
+		bool is_fuse = false;
+
+		if (susfs_is_inode_sus_kstat(d_backing_inode(path->dentry), &is_fuse)) {
+			if (!is_fuse)
+				stat->result_mask |= STATX_SUS_KSTAT;
+			stat->result_mask |= STATX_SUS_KSTAT_FUSE;
+		}
+	}
+#endif
+
 	if (inode->i_op->getattr)
+#ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
+	{
+		int err = inode->i_op->getattr(path, stat, request_mask,
+					       query_flags);
+
+		if (!err) {
+			if (stat->result_mask & STATX_SUS_KSTAT) {
+				susfs_sus_kstat_spoof_generic_fillattr(inode, stat, STATX_SUS_KSTAT);
+				return err;
+			}
+			if (stat->result_mask & STATX_SUS_KSTAT_FUSE) {
+				susfs_sus_kstat_spoof_generic_fillattr(inode, stat, STATX_SUS_KSTAT_FUSE);
+				return err;
+			}
+		}
+		return err;
+	}
+	if (stat->result_mask & STATX_SUS_KSTAT) {
+		generic_fillattr(inode, stat);
+		susfs_sus_kstat_spoof_generic_fillattr(inode, stat, STATX_SUS_KSTAT);
+		return 0;
+	}
+	if (stat->result_mask & STATX_SUS_KSTAT_FUSE) {
+		generic_fillattr(inode, stat);
+		susfs_sus_kstat_spoof_generic_fillattr(inode, stat, STATX_SUS_KSTAT_FUSE);
+		return 0;
+	}
+#else
 		return inode->i_op->getattr(path, stat, request_mask,
 					    query_flags);
+#endif
 
 	generic_fillattr(inode, stat);
 	return 0;
+}
+
+int vfs_getattr_nosec(const struct path *path, struct kstat *stat,
+		      u32 request_mask, unsigned int query_flags)
+{
+	int err = vfs_getattr_nosec_raw(path, stat, request_mask, query_flags);
+
+	if (!err)
+		ksu_normalize_tmp_kstat(path, stat);
+	return err;
 }
 EXPORT_SYMBOL(vfs_getattr_nosec);
 
@@ -187,6 +278,9 @@ retry:
 		goto out;
 
 	error = vfs_getattr(&path, stat, request_mask, flags);
+#ifdef CONFIG_KSU_SUSFS_SUS_KSTAT
+	stat->result_mask &= ~(STATX_SUS_KSTAT_FUSE | STATX_SUS_KSTAT);
+#endif
 	path_put(&path);
 	if (retry_estale(error, lookup_flags)) {
 		lookup_flags |= LOOKUP_REVAL;

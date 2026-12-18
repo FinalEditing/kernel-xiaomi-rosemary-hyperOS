@@ -214,3 +214,14 @@ module_param(ged_smart_boost, uint, 0644);
 module_param(ged_monitor_3D_fence_debug, uint, 0644);
 module_param(ged_monitor_3D_fence_disable, uint, 0644);
 module_param(ged_monitor_3D_fence_systrace, uint, 0644);
+
+#ifdef CONFIG_HYPER_PROFILES
+#include <linux/hyper_profiles.h>
+
+void hyper_ged_fence_set_profile(int smart_boost, int disable_monitor)
+{
+	ged_smart_boost = smart_boost ? 1 : 0;
+	ged_monitor_3D_fence_disable = disable_monitor ? 1 : 0;
+}
+EXPORT_SYMBOL(hyper_ged_fence_set_profile);
+#endif /* CONFIG_HYPER_PROFILES */

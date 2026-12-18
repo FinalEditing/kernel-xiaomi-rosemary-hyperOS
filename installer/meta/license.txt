@@ -1,0 +1,37 @@
+HyperKernel Rosemary — License & Safety Disclaimer
+====================================================
+
+1. Linux Kernel License (GPL-2.0 WITH Linux-syscall-note)
+---------------------------------------------------------
+This kernel image is a derivative work of the Linux kernel (4.19.325)
+and is distributed under the GNU General Public License, Version 2,
+with the Linux-syscall-note exception.
+
+You are free to use, study, share, and modify the kernel source code
+under the terms of GPL-2.0. The kernel is distributed in the hope that
+it will be useful, but WITHOUT ANY WARRANTY; without even the implied
+warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+
+2. Third-Party Components & Attributions
+----------------------------------------
+- AnyKernel3 by osm0sis @ xda-developers
+  https://github.com/osm0sis/AnyKernel3
+
+- AROMA-Next-Installer (V26.12-RC7) by Miustone
+  Licensed under the Apache License, Version 2.0
+  https://github.com/Miustone/AROMA-Next-Installer
+
+- KazeSU / SUSFS v2.4.0 / NoMount / Hideapps SU ABI v3 / Native KPM
+  (Included only in KazeSU edition builds; omitted in Vanilla builds.)
+
+3. Important Safety & Thermal Notice
+------------------------------------
+- Flashing modifies your active boot partition (boot_a or boot_b).
+- Always keep a verified backup before flashing (Step 3 creates one
+  automatically with SHA-256 verification).
+- If a flash fails to boot, reboot to Recovery and open THIS SAME ZIP
+  file to restore your saved old kernel backup cleanly.
+- Hardware thermal protections (PPM_POLICY_THERMAL, PTPOD, PWR_THRO,
+  DLPT, and mt_gpufreq_thermal_protect) remain fully intact.
+- You accept full responsibility for flashing custom software on your
+  device. Ensure battery charge is sufficient before proceeding.

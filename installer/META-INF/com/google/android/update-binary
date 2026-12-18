@@ -1,0 +1,150 @@
+#!/sbin/sh
+# HyperKernel Rosemary — AROMA-Next + AnyKernel3 Dispatcher
+# Supports:
+#   - Custom Recovery (BOOTMODE=0): Full Touch GUI (DRM/fbdev) + EXIT 77 VolKey fallback
+#   - Booted Android (BOOTMODE=1):  Android Touch GUI (--android-gui) + VolKey fallback
+#   - Headless / CI (AROMA_SKIP_UI=1): Runs backend directly with safe default backup+flash
+#
+# Arguments: $1 = API version, $2 = OUTFD pipe fd, $3 = ZIP path
+
+OUTFD="$2"
+ZIPFILE="$3"
+
+ui_print() {
+  if [ -n "$OUTFD" ] && [ -e "/proc/self/fd/$OUTFD" ]; then
+    printf 'ui_print %s\nui_print\n' "$1" > "/proc/self/fd/$OUTFD" 2>/dev/null && return 0
+  fi
+  echo "$1"
+}
+
+case "${BOOTMODE:-}" in
+  true|1)  BOOTMODE=true ;;
+  false|0) BOOTMODE=false ;;
+  *)
+    if (ps -A 2>/dev/null || ps 2>/dev/null) | grep -qE "zygote|surfaceflinger" \
+       || [ -n "$(pidof zygote zygote64 surfaceflinger 2>/dev/null)" ]; then
+      BOOTMODE=true
+    else
+      BOOTMODE=false
+    fi
+    ;;
+esac
+export BOOTMODE ZIPFILE UPDATE_PACKAGE="$ZIPFILE"
+
+ARCH="$(uname -m)"
+if [ "$BOOTMODE" = "true" ]; then
+  TMPDIR="/dev/tmp/aroma-ak3"
+  [ -z "${AKHOME:-}" ] && [ ! -w /tmp ] && export AKHOME="/dev/tmp/anykernel"
+else
+  TMPDIR="/tmp/aroma-ak3"
+fi
+rm -rf "$TMPDIR"
+mkdir -p "$TMPDIR"
+
+# Extract probe scripts, metadata, and BusyBox for ani-wizard.json probes[]
+unzip -qo "$ZIPFILE" "scripts/*" "meta/*" -d "$TMPDIR" >/dev/null 2>&1 || true
+chmod 755 "$TMPDIR"/scripts/*.sh 2>/dev/null || true
+export ANI_PROBE_DIR="$TMPDIR/scripts"
+export ANI_META_DIR="$TMPDIR/meta"
+if unzip -l "$ZIPFILE" Image.gz-dtb >/dev/null 2>&1; then
+  export ZIP_HAS_PAYLOAD=1
+else
+  export ZIP_HAS_PAYLOAD=0
+fi
+
+extract_bin() {
+  local base="$1" candidates c
+  BIN_PATH=""
+  case "$ARCH" in
+    aarch64|arm64*)
+      candidates="META-INF/com/google/android/bin/${base}-arm64 META-INF/com/google/android/bin/${base}-arm32"
+      ;;
+    armv7*|armv8*|arm*)
+      candidates="META-INF/com/google/android/bin/${base}-arm32"
+      ;;
+    x86_64|amd64)
+      candidates="META-INF/com/google/android/bin/${base}-x86_64"
+      ;;
+    *)
+      candidates="META-INF/com/google/android/bin/${base}-arm64 META-INF/com/google/android/bin/${base}-arm32"
+      ;;
+  esac
+  for c in $candidates; do
+    unzip -qo "$ZIPFILE" "$c" -d "$TMPDIR" >/dev/null 2>&1 || true
+    if [ -f "$TMPDIR/$c" ]; then
+      BIN_PATH="$TMPDIR/$c"
+      chmod 755 "$BIN_PATH"
+      break
+    fi
+  done
+}
+
+run_direct_backend() {
+  unzip -qo "$ZIPFILE" "META-INF/com/google/android/update-binary-installer" -d "$TMPDIR" >/dev/null 2>&1 || true
+  if [ -f "$TMPDIR/META-INF/com/google/android/update-binary-installer" ]; then
+    chmod 755 "$TMPDIR/META-INF/com/google/android/update-binary-installer"
+    exec sh "$TMPDIR/META-INF/com/google/android/update-binary-installer" "$1" "$2" "$3"
+  fi
+  ui_print "! Backend update-binary-installer not found in ZIP."
+  exit 1
+}
+
+if [ "${AROMA_SKIP_UI:-0}" = "1" ]; then
+  ui_print "- AROMA_SKIP_UI=1: Running HyperKernel backend directly (backup + flash)..."
+  run_direct_backend "$1" "$2" "$3"
+fi
+
+extract_bin busybox
+[ -n "$BIN_PATH" ] && export ANI_BUSYBOX="$BIN_PATH"
+
+extract_bin aroma_installer
+AROMA_BIN="$BIN_PATH"
+if [ -z "$AROMA_BIN" ] || [ ! -x "$AROMA_BIN" ]; then
+  ui_print "! No compatible AROMA-Next binary for arch: $ARCH — falling back to direct backend."
+  run_direct_backend "$1" "$2" "$3"
+fi
+
+if [ "$BOOTMODE" = "true" ]; then
+  ui_print "- HyperKernel Rosemary: Booted Android detected (BOOTMODE=1)"
+  MODE_FLAG="--android-gui"
+  if [ "${AROMA_FORCE_VOLKEY:-0}" = "1" ] || [ "${AROMA_VOLKEY:-0}" = "1" ] || [ -n "${AROMA_PRESET:-}" ]; then
+    MODE_FLAG="--volkey"
+    ui_print "- Launching Volume Key Selector..."
+  else
+    ui_print "- Launching Touch GUI (automatic VolKey fallback if unavailable)..."
+  fi
+  "$AROMA_BIN" "$MODE_FLAG" "$1" "$2" "$3"
+  exit $?
+fi
+
+# Custom Recovery: check for optional Android -> Recovery handover preset
+HANDOVER_PRESET=""
+for hp in \
+  /cache/recovery/ani_handover.anipreset \
+  /data/cache/recovery/ani_handover.anipreset \
+  /sdcard/ANI/.handover.anipreset \
+  /data/media/0/ANI/.handover.anipreset; do
+  if [ -f "$hp" ]; then
+    cp -f "$hp" "$TMPDIR/handover.anipreset" 2>/dev/null && HANDOVER_PRESET="$TMPDIR/handover.anipreset"
+    break
+  fi
+done
+
+if [ -n "$HANDOVER_PRESET" ] && [ -f "$HANDOVER_PRESET" ]; then
+  rm -f /cache/recovery/ani_handover.anipreset /data/cache/recovery/ani_handover.anipreset \
+        /sdcard/ANI/.handover.anipreset /data/media/0/ANI/.handover.anipreset 2>/dev/null || true
+  ui_print "- Recovery handover detected; replaying saved choices..."
+  "$AROMA_BIN" --preset "$HANDOVER_PRESET" "$1" "$2" "$3"
+  RC=$?
+  rm -f /sdcard/ANI/.handover.zip /data/media/0/ANI/.handover.zip 2>/dev/null || true
+  exit "$RC"
+fi
+
+"$AROMA_BIN" "$1" "$2" "$3"
+RC=$?
+if [ "$RC" -eq 77 ]; then
+  ui_print "! Recovery display unavailable/locked — switching to Volume Key Selector..."
+  "$AROMA_BIN" --volkey "$1" "$2" "$3"
+  exit $?
+fi
+exit "$RC"

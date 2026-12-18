@@ -2858,3 +2858,69 @@ int task_cs_cpu_perfer(struct task_struct *task)
 	return cpu_prefer;
 }
 #endif
+
+#ifdef CONFIG_HYPER_PROFILES
+#include <linux/hyper_profiles.h>
+
+int hyper_cpuset_set_cpus(const char *relpath, const char *cpulist)
+{
+	struct cpuset *cs = NULL;
+	struct cpuset *cp;
+	struct cpuset *trialcs;
+	struct cgroup_subsys_state *pos_css;
+	char pathbuf[128];
+	const char *p;
+	int pathlen;
+	int retval = -ENOENT;
+
+	if (!relpath || !*relpath || !cpulist)
+		return -EINVAL;
+
+	rcu_read_lock();
+	cpuset_for_each_descendant_pre(cp, pos_css, &top_cpuset) {
+		if (cp == &top_cpuset || !is_cpuset_online(cp))
+			continue;
+		pathlen = cgroup_path(pos_css->cgroup, pathbuf,
+				      sizeof(pathbuf));
+		if (pathlen < 0 || pathlen >= sizeof(pathbuf))
+			continue;
+		p = pathbuf;
+		while (*p == '/')
+			p++;
+		if (!strcmp(p, relpath)) {
+			if (css_tryget_online(&cp->css))
+				cs = cp;
+			break;
+		}
+	}
+	rcu_read_unlock();
+
+	if (!cs)
+		return -ENOENT;
+
+	flush_work(&cpuset_hotplug_work);
+	get_online_cpus();
+	mutex_lock(&cpuset_mutex);
+	if (!is_cpuset_online(cs)) {
+		retval = -ENODEV;
+		goto out_unlock;
+	}
+
+	trialcs = alloc_trial_cpuset(cs);
+	if (!trialcs) {
+		retval = -ENOMEM;
+		goto out_unlock;
+	}
+
+	retval = update_cpumask(cs, trialcs, cpulist);
+	free_trial_cpuset(trialcs);
+
+out_unlock:
+	mutex_unlock(&cpuset_mutex);
+	put_online_cpus();
+	css_put(&cs->css);
+	flush_workqueue(cpuset_migrate_mm_wq);
+	return retval;
+}
+EXPORT_SYMBOL(hyper_cpuset_set_cpus);
+#endif /* CONFIG_HYPER_PROFILES */

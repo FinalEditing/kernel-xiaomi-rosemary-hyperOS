@@ -1,0 +1,11 @@
+config HYPER_PROFILES
+	bool "Hyper Kernel Performance & Power Profiles for Rosemary"
+	depends on MACH_MT6785 && CPU_FREQ && CPUSETS && MTK_GPU_SUPPORT
+	default y
+	help
+	  Adds an in-kernel performance and power profile engine tailored for
+	  Xiaomi Redmi Note 10S (rosemary / MT6785T / Helio G95). Exposes
+	  /sys/kernel/hyper_profiles/ to atomically configure CPU/PPM limits,
+	  governors and tunables, cpusets, uclamp (or schedtune), GED/GPUFreq,
+	  DVFSRC DRAM OPP floor, CM_MGR, EAS/scheduler tunables, touch boost,
+	  GBE, VM knobs, screen-off auto-switching, and low-battery fallback.

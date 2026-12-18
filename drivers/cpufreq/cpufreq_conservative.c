@@ -356,3 +356,94 @@ fs_initcall(cpufreq_gov_dbs_init);
 module_init(cpufreq_gov_dbs_init);
 #endif
 module_exit(cpufreq_gov_dbs_exit);
+
+#ifdef CONFIG_HYPER_PROFILES
+#include <linux/hyper_profiles.h>
+
+int hyper_conservative_apply_cfg(int cpu, const struct hyper_cons_cfg *cfg)
+{
+	struct cpufreq_policy *policy;
+	struct policy_dbs_info *policy_dbs;
+	struct dbs_data *dbs_data;
+	struct cs_dbs_tuners *cs_tuners;
+
+	if (!cfg)
+		return -EINVAL;
+
+	policy = cpufreq_cpu_get(cpu);
+	if (!policy)
+		return -ENODEV;
+
+	if (policy->governor != CPU_FREQ_GOV_CONSERVATIVE ||
+	    !policy->governor_data) {
+		cpufreq_cpu_put(policy);
+		return -EINVAL;
+	}
+
+	policy_dbs = policy->governor_data;
+	dbs_data = policy_dbs->dbs_data;
+	if (!dbs_data || !dbs_data->tuners) {
+		cpufreq_cpu_put(policy);
+		return -EINVAL;
+	}
+
+	cs_tuners = dbs_data->tuners;
+	mutex_lock(&dbs_data->attr_set.update_lock);
+	dbs_data->sampling_rate = max_t(unsigned int, cfg->sampling_rate, 10000);
+	dbs_data->up_threshold = clamp_t(unsigned int, cfg->up_threshold, 2, 100);
+	cs_tuners->down_threshold = clamp_t(unsigned int, cfg->down_threshold,
+					    1, dbs_data->up_threshold - 1);
+	cs_tuners->freq_step = clamp_t(unsigned int, cfg->freq_step, 1, 100);
+	dbs_data->sampling_down_factor = clamp_t(unsigned int,
+						 cfg->sampling_down_factor,
+						 1, MAX_SAMPLING_DOWN_FACTOR);
+	dbs_data->ignore_nice_load = cfg->ignore_nice_load ? 1 : 0;
+	mutex_unlock(&dbs_data->attr_set.update_lock);
+
+	cpufreq_cpu_put(policy);
+	return 0;
+}
+EXPORT_SYMBOL(hyper_conservative_apply_cfg);
+
+int hyper_conservative_get_cfg(int cpu, struct hyper_cons_cfg *cfg)
+{
+	struct cpufreq_policy *policy;
+	struct policy_dbs_info *policy_dbs;
+	struct dbs_data *dbs_data;
+	struct cs_dbs_tuners *cs_tuners;
+
+	if (!cfg)
+		return -EINVAL;
+
+	policy = cpufreq_cpu_get(cpu);
+	if (!policy)
+		return -ENODEV;
+
+	if (policy->governor != CPU_FREQ_GOV_CONSERVATIVE ||
+	    !policy->governor_data) {
+		cpufreq_cpu_put(policy);
+		return -EINVAL;
+	}
+
+	policy_dbs = policy->governor_data;
+	dbs_data = policy_dbs->dbs_data;
+	if (!dbs_data || !dbs_data->tuners) {
+		cpufreq_cpu_put(policy);
+		return -EINVAL;
+	}
+
+	cs_tuners = dbs_data->tuners;
+	mutex_lock(&dbs_data->attr_set.update_lock);
+	cfg->sampling_rate = dbs_data->sampling_rate;
+	cfg->up_threshold = dbs_data->up_threshold;
+	cfg->down_threshold = cs_tuners->down_threshold;
+	cfg->freq_step = cs_tuners->freq_step;
+	cfg->sampling_down_factor = dbs_data->sampling_down_factor;
+	cfg->ignore_nice_load = dbs_data->ignore_nice_load;
+	mutex_unlock(&dbs_data->attr_set.update_lock);
+
+	cpufreq_cpu_put(policy);
+	return 0;
+}
+EXPORT_SYMBOL(hyper_conservative_get_cfg);
+#endif /* CONFIG_HYPER_PROFILES */

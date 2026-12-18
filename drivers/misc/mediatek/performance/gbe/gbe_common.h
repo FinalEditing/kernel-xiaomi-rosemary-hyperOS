@@ -8,6 +8,7 @@
 enum GBE_KICKER {
 	KIR_GBE1,
 	KIR_GBE2,
+	KIR_HYPER_PROFILE,
 	KIR_NUM,
 };
 void gbe_boost(enum GBE_KICKER kicker, int boost);
