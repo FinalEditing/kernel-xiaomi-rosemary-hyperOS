@@ -31,6 +31,9 @@
 #include <linux/syscore_ops.h>
 #include <linux/tick.h>
 #include <trace/events/power.h>
+#ifdef CONFIG_HYPER_PROFILES
+#include <linux/hyper_profiles.h>
+#endif
 
 static LIST_HEAD(cpufreq_policy_list);
 
@@ -774,6 +777,11 @@ static ssize_t store_scaling_governor(struct cpufreq_policy *policy,
 
 	if (new_policy.governor)
 		module_put(new_policy.governor->owner);
+
+#ifdef CONFIG_HYPER_PROFILES
+	if (!ret)
+		hyper_profiles_on_gov_selected(policy->cpu, str_governor);
+#endif
 
 	return ret ? ret : count;
 }
@@ -2640,7 +2648,6 @@ module_param(off, int, 0444);
 core_initcall(cpufreq_core_init);
 
 #ifdef CONFIG_HYPER_PROFILES
-#include <linux/hyper_profiles.h>
 
 int hyper_cpufreq_set_governor(int cpu, const char *gov_name)
 {

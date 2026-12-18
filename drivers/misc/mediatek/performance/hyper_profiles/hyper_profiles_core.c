@@ -19,6 +19,7 @@
 #include <linux/power_supply.h>
 #include <linux/sched/sysctl.h>
 #include <linux/soc/mediatek/mtk-pm-qos.h>
+#include <linux/spinlock.h>
 #include <linux/string.h>
 #include <linux/swap.h>
 #include <linux/sysfs.h>
@@ -30,7 +31,7 @@
 #include <mtk_gpufreq.h>
 #include <mtk_ppm_api.h>
 
-#define HYPER_PROFILES_VERSION		"1.1"
+#define HYPER_PROFILES_VERSION		"1.2"
 #define HYPER_CLUSTER0_CPU		0
 #define HYPER_CLUSTER1_CPU		6
 #define HYPER_NUM_CLUSTERS		2
@@ -58,12 +59,17 @@ extern void set_sched_rotation_enable(bool enable);
 #endif
 
 static DEFINE_MUTEX(hp_lock);
+static DEFINE_SPINLOCK(hp_gov_sync_lock);
 static struct kobject *hp_kobj;
 static struct workqueue_struct *hp_wq;
 static struct work_struct hp_apply_work;
+static struct work_struct hp_gov_sync_work;
 static struct delayed_work hp_boot_work;
 static struct delayed_work hp_lock_work;
 static struct delayed_work hp_batt_work;
+static unsigned int hp_gov_sync_pending;
+static char hp_gov_sync_name[HYPER_NUM_CLUSTERS][CPUFREQ_NAME_LEN];
+static bool hp_gov_auto_tune = true;
 
 static struct mtk_pm_qos_request hp_ddr_req;
 static bool hp_ddr_req_ready;
@@ -171,19 +177,12 @@ static void hp_apply_cpu_and_ppm(const struct hyper_cpu_cfg *cpu)
 	}
 }
 
-static void hp_apply_gov_cluster(int cpu, const char *gov_name,
-				 const struct hyper_sugov_cfg *sugov,
-				 const struct hyper_cons_cfg *cons,
-				 const struct hyper_ondemand_cfg *od)
+static void hp_apply_gov_tunables(int cpu, const char *gov_name,
+				  const struct hyper_sugov_cfg *sugov,
+				  const struct hyper_cons_cfg *cons,
+				  const struct hyper_ondemand_cfg *od)
 {
 	int ret;
-
-	ret = hyper_cpufreq_set_governor(cpu, gov_name);
-	if (ret) {
-		pr_warn("cpu%d: failed to set governor %s (%d)\n",
-			cpu, gov_name, ret);
-		return;
-	}
 
 	if (!strcmp(gov_name, "schedutil")) {
 		ret = schedutil_set_tunables_ext(cpu,
@@ -202,6 +201,80 @@ static void hp_apply_gov_cluster(int cpu, const char *gov_name,
 		hyper_ondemand_apply_cfg(cpu, od);
 	}
 }
+
+static void hp_apply_gov_cluster(int cpu, const char *gov_name,
+				 const struct hyper_sugov_cfg *sugov,
+				 const struct hyper_cons_cfg *cons,
+				 const struct hyper_ondemand_cfg *od)
+{
+	int ret;
+
+	ret = hyper_cpufreq_set_governor(cpu, gov_name);
+	if (ret) {
+		pr_warn("cpu%d: failed to set governor %s (%d)\n",
+			cpu, gov_name, ret);
+		return;
+	}
+
+	hp_apply_gov_tunables(cpu, gov_name, sugov, cons, od);
+}
+
+static void hp_gov_sync_work_fn(struct work_struct *work)
+{
+	unsigned int pending;
+	char names[HYPER_NUM_CLUSTERS][CPUFREQ_NAME_LEN];
+	enum hyper_profile_id eff_id;
+	const struct hyper_profile_desc *p;
+	unsigned long flags;
+	int c;
+
+	spin_lock_irqsave(&hp_gov_sync_lock, flags);
+	pending = hp_gov_sync_pending;
+	hp_gov_sync_pending = 0;
+	memcpy(names, hp_gov_sync_name, sizeof(names));
+	spin_unlock_irqrestore(&hp_gov_sync_lock, flags);
+
+	if (!pending || !READ_ONCE(hp_gov_auto_tune))
+		return;
+
+	mutex_lock(&hp_lock);
+	eff_id = hp_effective_profile;
+	mutex_unlock(&hp_lock);
+
+	p = &hyper_profiles[eff_id];
+	for (c = 0; c < HYPER_NUM_CLUSTERS; c++) {
+		int cpu;
+
+		if (!(pending & BIT(c)))
+			continue;
+		cpu = (c == 0) ? HYPER_CLUSTER0_CPU : HYPER_CLUSTER1_CPU;
+		hp_apply_gov_tunables(cpu, names[c],
+				      c == 0 ? &p->gov.sugov_c0 : &p->gov.sugov_c1,
+				      &p->gov.cons, &p->gov.ondemand);
+		pr_info("auto-tuned cpu%d governor %s (profile=%s)\n",
+			cpu, names[c], p->name);
+	}
+}
+
+void hyper_profiles_on_gov_selected(int cpu, const char *gov_name)
+{
+	unsigned long flags;
+	int cluster;
+
+	if (!gov_name || !*gov_name || !READ_ONCE(hp_wq) ||
+	    !READ_ONCE(hp_gov_auto_tune))
+		return;
+
+	cluster = (cpu >= HYPER_CLUSTER1_CPU) ? 1 : 0;
+	spin_lock_irqsave(&hp_gov_sync_lock, flags);
+	strlcpy(hp_gov_sync_name[cluster], gov_name,
+		sizeof(hp_gov_sync_name[cluster]));
+	hp_gov_sync_pending |= BIT(cluster);
+	spin_unlock_irqrestore(&hp_gov_sync_lock, flags);
+
+	queue_work(hp_wq, &hp_gov_sync_work);
+}
+EXPORT_SYMBOL(hyper_profiles_on_gov_selected);
 
 static void hp_apply_cpuset(const struct hyper_cpuset_cfg *cs)
 {
@@ -791,15 +864,37 @@ static ssize_t governor_params_show(struct kobject *kobj,
 	return len;
 }
 
+static ssize_t gov_auto_tune_show(struct kobject *kobj,
+				  struct kobj_attribute *attr, char *buf)
+{
+	return scnprintf(buf, PAGE_SIZE, "%u\n",
+			 READ_ONCE(hp_gov_auto_tune) ? 1 : 0);
+}
+
+static ssize_t gov_auto_tune_store(struct kobject *kobj,
+				   struct kobj_attribute *attr,
+				   const char *buf, size_t count)
+{
+	bool en;
+
+	if (kstrtobool(buf, &en))
+		return -EINVAL;
+
+	WRITE_ONCE(hp_gov_auto_tune, en);
+	return count;
+}
+
 static ssize_t status_show(struct kobject *kobj,
 			   struct kobj_attribute *attr, char *buf)
 {
 	const struct hyper_profile_desc *p;
+	struct cpufreq_policy *pol;
 	enum hyper_profile_id eff_id, user_id;
 	unsigned int lock_mask, batt_th;
 	char ov[CPUFREQ_NAME_LEN];
+	char live_c0[CPUFREQ_NAME_LEN], live_c1[CPUFREQ_NAME_LEN];
 	const char *eff_c0_gov, *eff_c1_gov;
-	bool auto_sw, scr_off, lb_act;
+	bool auto_sw, scr_off, lb_act, auto_tune;
 	ssize_t len = 0;
 
 	mutex_lock(&hp_lock);
@@ -812,21 +907,37 @@ static ssize_t status_show(struct kobject *kobj,
 	lock_mask = hp_lock_mode;
 	strlcpy(ov, hp_gov_override, sizeof(ov));
 	mutex_unlock(&hp_lock);
+	auto_tune = READ_ONCE(hp_gov_auto_tune);
 
 	p = &hyper_profiles[eff_id];
 	eff_c0_gov = strcmp(ov, "auto") ? ov : p->gov.c0_gov;
 	eff_c1_gov = strcmp(ov, "auto") ? ov : p->gov.c1_gov;
+	strlcpy(live_c0, eff_c0_gov, sizeof(live_c0));
+	strlcpy(live_c1, eff_c1_gov, sizeof(live_c1));
+	pol = cpufreq_cpu_get(HYPER_CLUSTER0_CPU);
+	if (pol) {
+		if (pol->governor)
+			strlcpy(live_c0, pol->governor->name, sizeof(live_c0));
+		cpufreq_cpu_put(pol);
+	}
+	pol = cpufreq_cpu_get(HYPER_CLUSTER1_CPU);
+	if (pol) {
+		if (pol->governor)
+			strlcpy(live_c1, pol->governor->name, sizeof(live_c1));
+		cpufreq_cpu_put(pol);
+	}
 	len += scnprintf(buf + len, PAGE_SIZE - len,
 			 "version: %s\n"
 			 "user_profile: %d (%s)\n"
 			 "effective_profile: %d (%s)\n"
 			 "governor_override: %s\n"
+			 "gov_auto_tune: %u\n"
 			 "auto_switch: %u (screen_off=%u, low_batt=%u, th=%u%%)\n"
 			 "lock_mode: 0x%x\n",
 			 HYPER_PROFILES_VERSION,
 			 user_id, hyper_profiles[user_id].name,
 			 eff_id, p->name,
-			 ov,
+			 ov, auto_tune ? 1 : 0,
 			 auto_sw ? 1 : 0, scr_off ? 1 : 0,
 			 lb_act ? 1 : 0, batt_th, lock_mask);
 
@@ -835,10 +946,10 @@ static ssize_t status_show(struct kobject *kobj,
 			 "cpu_c1: %d-%d kHz (hard_max=%d, sysboost_min=%d) gov=%s\n",
 			 p->cpu.c0_min_khz, p->cpu.c0_max_khz,
 			 p->cpu.hard_max_c0_khz, p->cpu.sysboost_min_c0_khz,
-			 eff_c0_gov,
+			 live_c0,
 			 p->cpu.c1_min_khz, p->cpu.c1_max_khz,
 			 p->cpu.hard_max_c1_khz, p->cpu.sysboost_min_c1_khz,
-			 eff_c1_gov);
+			 live_c1);
 
 	len += scnprintf(buf + len, PAGE_SIZE - len,
 			 "gpu_live: cur=%u kHz thermal_limit=%u kHz (opp %u..%u, mode=%d, fb=%d, tb=%d, step=0x%x)\n",
@@ -882,6 +993,7 @@ static struct kobj_attribute attr_low_batt_threshold = __ATTR_RW(low_batt_thresh
 static struct kobj_attribute attr_lock_mode = __ATTR_RW(lock_mode);
 static struct kobj_attribute attr_reapply = __ATTR_WO(reapply);
 static struct kobj_attribute attr_governor_override = __ATTR_RW(governor_override);
+static struct kobj_attribute attr_gov_auto_tune = __ATTR_RW(gov_auto_tune);
 static struct kobj_attribute attr_available_governors = __ATTR_RO(available_governors);
 static struct kobj_attribute attr_governor_params = __ATTR_RO(governor_params);
 static struct kobj_attribute attr_status = __ATTR_RO(status);
@@ -896,6 +1008,7 @@ static struct attribute *hp_attrs[] = {
 	&attr_lock_mode.attr,
 	&attr_reapply.attr,
 	&attr_governor_override.attr,
+	&attr_gov_auto_tune.attr,
 	&attr_available_governors.attr,
 	&attr_governor_params.attr,
 	&attr_status.attr,
@@ -916,6 +1029,7 @@ static int __init hyper_profiles_init(void)
 		return -ENOMEM;
 
 	INIT_WORK(&hp_apply_work, hp_apply_work_fn);
+	INIT_WORK(&hp_gov_sync_work, hp_gov_sync_work_fn);
 	INIT_DELAYED_WORK(&hp_boot_work, hp_boot_work_fn);
 	INIT_DELAYED_WORK(&hp_lock_work, hp_lock_work_fn);
 	INIT_DELAYED_WORK(&hp_batt_work, hp_batt_work_fn);
@@ -973,6 +1087,7 @@ static void __exit hyper_profiles_exit(void)
 	cancel_delayed_work_sync(&hp_lock_work);
 	cancel_delayed_work_sync(&hp_batt_work);
 	cancel_work_sync(&hp_apply_work);
+	cancel_work_sync(&hp_gov_sync_work);
 
 	if (hp_kobj) {
 		sysfs_remove_group(hp_kobj, &hp_attr_group);

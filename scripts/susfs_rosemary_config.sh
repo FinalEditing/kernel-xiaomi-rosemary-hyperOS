@@ -7,7 +7,7 @@ set -u
 
 KSUD="/data/adb/ksud"
 KSU_DIR="/data/adb/ksu"
-CMDLINE_FAKE="${KSU_DIR}/susfs_fake_cmdline.txt"
+CMDLINE_FAKE="${KSU_DIR}/cmdline_or_bootconfig.txt"
 LOG_TAG="SUSFS_ROSEMARY"
 
 # Stock-like uname (preserves 4.19.325 ABI/bpfloader prefix; removes custom build tags)

@@ -247,6 +247,12 @@ static inline int schedutil_get_tunables_ext(int cpu, unsigned int *up_us,
 
 /* CPUFreq & governor helpers */
 int hyper_cpufreq_set_governor(int cpu, const char *gov_name);
+#ifdef CONFIG_HYPER_PROFILES
+void hyper_profiles_on_gov_selected(int cpu, const char *gov_name);
+#else
+static inline void hyper_profiles_on_gov_selected(int cpu,
+						  const char *gov_name) {}
+#endif
 #ifdef CONFIG_CPU_FREQ_GOV_CONSERVATIVE
 int hyper_conservative_apply_cfg(int cpu, const struct hyper_cons_cfg *cfg);
 int hyper_conservative_get_cfg(int cpu, struct hyper_cons_cfg *cfg);
