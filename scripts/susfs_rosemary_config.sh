@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# Professional SUSFS v2.4.0 + KazeSU persistent configuration for Redmi Note 10S (rosemary/secret).
+# Complete SUSFS v2.4.0 + KazeSU persistent configuration for Redmi Note 10S (rosemary/secret).
 # Install target on device: /data/adb/service.d/90_susfs_rosemary.sh (chmod 0755)
 # Requires root (KazeSU + /data/adb/ksud).
 
@@ -14,11 +14,11 @@ LOG_TAG="SUSFS_ROSEMARY"
 SUSFS_UNAME_RELEASE="${SUSFS_UNAME_RELEASE:-4.19.325-perf-g8f2a1c4b9e0d}"
 SUSFS_UNAME_VERSION="${SUSFS_UNAME_VERSION:-#1 SMP PREEMPT Fri Dec 18 12:00:00 UTC 2026}"
 
-# Apps allowed to see sus_path entries (e.g., MT Manager keeps access to /sdcard/MT2)
-SUS_PATH_ALLOW_PKGS="${SUS_PATH_ALLOW_PKGS:-com.kazesu.manager,bin.mt.plus}"
+# Apps allowed to see sus_path / sus_loop_path entries
+SUS_PATH_ALLOW_PKGS="${SUS_PATH_ALLOW_PKGS:-com.kazesu.manager,bin.mt.plus,com.termux}"
 
-# Optional: hide root/backup artifacts in /sdcard if set to 1 (off by default to keep backups visible)
-HIDE_KERNEL_BACKUPS="${HIDE_KERNEL_BACKUPS:-0}"
+# Root/modding app UIDs hidden from getpriority/setpriority/ioprio probes
+PRIORITY_HIDE_PKGS="${PRIORITY_HIDE_PKGS:-com.kazesu.manager,bin.mt.plus,com.termux,com.franco.kernel,com.agy}"
 
 log_msg() {
     log -t "$LOG_TAG" "$1" 2>/dev/null || echo "[$LOG_TAG] $1"
@@ -30,13 +30,11 @@ log_msg() {
 "$KSUD" susfs enable-avc-log-spoofing 1 >/dev/null 2>&1 && log_msg "avc_log_spoofing=1"
 "$KSUD" susfs hide-sus-mnts-for-non-su-procs 1 >/dev/null 2>&1 && log_msg "hide_sus_mnts_for_non_su_procs=1"
 
-# 2. Spoof kernel uname (and keep persistent ksud config in sync)
+# 2. Spoof kernel uname
 "$KSUD" susfs set-uname "$SUSFS_UNAME_RELEASE" "$SUSFS_UNAME_VERSION" >/dev/null 2>&1 && \
-    log_msg "uname set to $SUSFS_UNAME_RELEASE"
-"$KSUD" susfs config set uname_value "$SUSFS_UNAME_RELEASE" >/dev/null 2>&1 || true
-"$KSUD" susfs config set build_time_value "$SUSFS_UNAME_VERSION" >/dev/null 2>&1 || true
+    log_msg "uname=$SUSFS_UNAME_RELEASE"
 
-# 3. Build spoofed /proc/cmdline from the real device cmdline (preserves hardware tokens)
+# 3. Build spoofed /proc/cmdline from real device cmdline (preserves hardware tokens)
 if [ -r /proc/cmdline ]; then
     RAW_CMDLINE="$(cat /proc/cmdline)"
     CLEAN_CMDLINE="$(printf '%s' "$RAW_CMDLINE" | sed \
@@ -64,52 +62,96 @@ if [ -r /proc/cmdline ]; then
         log_msg "cmdline spoof applied from $CMDLINE_FAKE"
 fi
 
-# 4. Allow-list trusted root/file-manager apps from sus_path hiding
-if [ -n "$SUS_PATH_ALLOW_PKGS" ]; then
+# 4. UID filters (re-resolved by kernel on package install/remove)
+[ -n "$SUS_PATH_ALLOW_PKGS" ] && \
     "$KSUD" susfs set-sus-path-uid-filter "$SUS_PATH_ALLOW_PKGS" >/dev/null 2>&1 && \
-        log_msg "sus_path_uid_filter=$SUS_PATH_ALLOW_PKGS"
-fi
+    log_msg "sus_path_uid_filter=$SUS_PATH_ALLOW_PKGS"
+[ -n "$PRIORITY_HIDE_PKGS" ] && \
+    "$KSUD" susfs set-priority-uid-filter "$PRIORITY_HIDE_PKGS" >/dev/null 2>&1 && \
+    log_msg "priority_uid_filter=$PRIORITY_HIDE_PKGS"
 
-# 5. Immediate core root/Zygisk paths (available before /sdcard unlock)
-for p in /data/adb /data/system/kazezygisk; do
-    if [ -e "$p" ]; then
-        "$KSUD" susfs add-sus-path "$p" >/dev/null 2>&1 && log_msg "add-sus-path $p"
-    fi
+# 5. Static sus_paths (root, Zygisk, and known /data/local/tmp artifacts; /data/local/tmp itself stays visible)
+for p in \
+    /data/adb \
+    /data/adb/ksu \
+    /data/adb/ksud \
+    /data/adb/kpm \
+    /data/adb/modules \
+    /data/adb/service.d \
+    /data/adb/ksu/kazezygisk \
+    /data/system/kazezygisk \
+    /data/local/tmp/kaorios_rkp \
+    /data/local/tmp/buildprop_backup_mixm \
+    /data/local/tmp/miuicamera_orig_oat_backup \
+    /data/local/tmp/kc.dex \
+    /data/local/tmp/ui_settings.xml \
+    /data/local/tmp/verify_cam.vdex \
+    /data/local/tmp/MiuiCamera_v3_bak.apk \
+    /data/local/tmp/MiuiCamera_v4_bak.apk
+do
+    [ -e "$p" ] && "$KSUD" susfs add-sus-path "$p" >/dev/null 2>&1
 done
 
-# 6. Wait for boot completion & /sdcard FUSE mount (max 90s) before hiding FUSE paths
+# 6. sus_maps (injected/daemon libraries and binaries)
+for m in \
+    /data/system/kazezygisk/lib64/libkazezygisk.so \
+    /data/system/kazezygisk/lib/libkazezygisk.so \
+    /data/adb/ksu/kazezygisk/lib64/libkazezygisk.so \
+    /data/adb/ksu/kazezygisk/lib/libkazezygisk.so \
+    /data/adb/ksu/lib/libadbroot.so \
+    /data/adb/ksu/kazezygisk/bin/kazezygisk-ptrace64 \
+    /data/adb/ksu/kazezygisk/bin/kazezygiskd64
+do
+    [ -e "$m" ] && "$KSUD" susfs add-sus-map "$m" >/dev/null 2>&1
+done
+
+# 7. sus_kstat (dynamic baseline + stock metadata for bind-mounted MiuiCamera.apk)
+[ -e /system/etc/hosts ] && \
+    "$KSUD" susfs add-sus-kstat /system/etc/hosts >/dev/null 2>&1
+[ -e /product/priv-app/MiuiCamera/MiuiCamera.apk ] && \
+    "$KSUD" susfs add-sus-kstat-statically \
+        /product/priv-app/MiuiCamera/MiuiCamera.apk \
+        1725 64772 1 179606971 \
+        1230764400 0 1230764400 0 1230764400 0 \
+        350800 4096 >/dev/null 2>&1 && \
+    log_msg "sus_kstat applied for MiuiCamera.apk"
+
+# 8. Wait for boot completion & decrypted /sdcard mount before applying FUSE sus_loop_paths
 i=0
 while [ "$(getprop sys.boot_completed)" != "1" ] && [ "$i" -lt 45 ]; do
     sleep 2
     i=$((i + 1))
 done
 j=0
-while [ ! -d /sdcard/Android ] && [ "$j" -lt 30 ]; do
+while [ ! -d /sdcard/Android ] && [ "$j" -lt 60 ]; do
     sleep 1
     j=$((j + 1))
 done
 
-# Re-register /data/system/kazezygisk in case KazeZygisk recreated it late
-[ -e /data/system/kazezygisk ] && "$KSUD" susfs add-sus-path /data/system/kazezygisk >/dev/null 2>&1
-
-# Hide MT Manager folder from detector/banking apps (MT Manager itself is in sus_path_uid_filter)
-for p in /data/media/0/MT2 /sdcard/MT2; do
-    if [ -e "$p" ]; then
-        "$KSUD" susfs add-sus-path-loop "$p" >/dev/null 2>&1 && log_msg "add-sus-path-loop $p"
-    fi
+# Re-apply late-created paths/maps after boot unlock
+for p in /data/system/kazezygisk; do
+    [ -e "$p" ] && "$KSUD" susfs add-sus-path "$p" >/dev/null 2>&1
+done
+for m in \
+    /data/system/kazezygisk/lib64/libkazezygisk.so \
+    /data/system/kazezygisk/lib/libkazezygisk.so
+do
+    [ -e "$m" ] && "$KSUD" susfs add-sus-map "$m" >/dev/null 2>&1
 done
 
-# Optional: hide kernel recovery backups from untrusted apps
-if [ "$HIDE_KERNEL_BACKUPS" = "1" ]; then
-    for p in /data/media/0/HyperKernel_Backups /sdcard/HyperKernel_Backups; do
-        if [ -e "$p" ]; then
-            "$KSUD" susfs add-sus-path-loop "$p" >/dev/null 2>&1 && log_msg "add-sus-path-loop $p"
-        fi
-    done
-fi
+for lp in \
+    /data/media/0/MT2 \
+    /sdcard/MT2 \
+    /data/media/0/HyperKernel_Backups \
+    /sdcard/HyperKernel_Backups \
+    /data/media/0/SuSFS_Config_20261218_235328.susfs_backup.json \
+    /sdcard/SuSFS_Config_20261218_235328.susfs_backup.json
+do
+    [ -e "$lp" ] && "$KSUD" susfs add-sus-path-loop "$lp" >/dev/null 2>&1
+done
 
-# 7. Silence SUSFS kernel logs in production once all rules are applied
+# 9. Silence SUSFS kernel logs in production
 "$KSUD" susfs enable-log 0 >/dev/null 2>&1 && log_msg "susfs enable-log=0"
 
-log_msg "SUSFS v2.4.0 configuration complete"
+log_msg "SUSFS v2.4.0 complete configuration applied"
 exit 0
