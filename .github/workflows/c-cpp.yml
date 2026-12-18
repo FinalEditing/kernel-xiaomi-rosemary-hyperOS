@@ -1,0 +1,247 @@
+name: Build Rosemary Kernel (4.19 A17)
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: "Branch to build"
+        required: true
+        default: "24.0-lineage"
+      defconfig:
+        description: "Kernel defconfig"
+        required: true
+        default: "rosemary_defconfig"
+      variant:
+        description: "Kernel edition to build (all = KazeSU + Vanilla)"
+        type: choice
+        required: true
+        default: "KazeSU"
+        options:
+          - KazeSU
+          - Vanilla
+          - all
+      localversion:
+        description: "Kernel name prefix (outputs -<prefix>_<build><date>; variant in filename only)"
+        required: true
+        default: "hyperkernel"
+
+jobs:
+  prepare:
+    runs-on: ubuntu-22.04
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+      is_all: ${{ steps.set-matrix.outputs.is_all }}
+      build_num: ${{ steps.set-matrix.outputs.build_num }}
+      date_str: ${{ steps.set-matrix.outputs.date_str }}
+      clean_name: ${{ steps.set-matrix.outputs.clean_name }}
+    steps:
+      - name: Compute edition matrix and metadata
+        id: set-matrix
+        run: |
+          if [ "${{ inputs.variant }}" = "all" ]; then
+            echo 'matrix=["KazeSU","Vanilla"]' >> "$GITHUB_OUTPUT"
+            echo 'is_all=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'matrix=["${{ inputs.variant }}"]' >> "$GITHUB_OUTPUT"
+            echo 'is_all=false' >> "$GITHUB_OUTPUT"
+          fi
+          BUILD_NUM=$(printf "%03d" "${{ github.run_number }}")
+          DATE_STR=$(TZ="Asia/Jakarta" date +%Y%m%d)
+          RAW_NAME="${{ inputs.localversion }}"
+          CLEAN_NAME="${RAW_NAME#-}"
+          echo "build_num=${BUILD_NUM}" >> "$GITHUB_OUTPUT"
+          echo "date_str=${DATE_STR}" >> "$GITHUB_OUTPUT"
+          echo "clean_name=${CLEAN_NAME}" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: prepare
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: ${{ fromJson(needs.prepare.outputs.matrix) }}
+
+    steps:
+      - name: Maximize runner disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache/CodeQL
+          df -h
+
+      - name: Checkout kernel source
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ inputs.branch }}
+          fetch-depth: 1
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache cpio curl flex git \
+            kmod libelf-dev libssl-dev lld python3 python-is-python3 \
+            tar unzip wget xz-utils zip zstd binutils-aarch64-linux-gnu
+
+      - name: Download ZyC Clang toolchain
+        run: |
+          mkdir -p "$HOME/clang"
+          CLANG_URL=$(curl -s https://api.github.com/repos/ZyCromerZ/Clang/releases/latest | grep "browser_download_url" | grep "\.tar\.gz" | head -n 1 | cut -d '"' -f 4)
+          echo "Downloading Clang: $CLANG_URL"
+          curl -L "$CLANG_URL" -o clang.tar.gz
+          tar -xzf clang.tar.gz -C "$HOME/clang"
+          rm -f clang.tar.gz
+          "$HOME/clang/bin/clang" --version
+
+      - name: Setup KernelSU edition (${{ matrix.variant }})
+        run: |
+          VARIANT="${{ matrix.variant }}"
+          DEFCONFIG="arch/arm64/configs/${{ inputs.defconfig }}"
+
+          if [ "$VARIANT" = "KazeSU" ]; then
+            echo "Using vendored KazeSU + SUSFS v2.4.0 + Native KPM + Hideapps SU ABI v3 + NoMount"
+            test -e drivers/kernelsu/Kconfig
+            test -e drivers/kernelsu/include/uapi/extension.h
+          else
+            echo "Building Vanilla edition; disabling KazeSU/SUSFS/KPM/NoMount config entries"
+            sed -i 's/^CONFIG_KSU=.*/# CONFIG_KSU is not set/' "$DEFCONFIG"
+            sed -i 's/^CONFIG_KSU_SUSFS=.*/# CONFIG_KSU_SUSFS is not set/' "$DEFCONFIG"
+            sed -i 's/^CONFIG_KPM=.*/# CONFIG_KPM is not set/' "$DEFCONFIG"
+            sed -i 's/^CONFIG_NOMOUNT=.*/# CONFIG_NOMOUNT is not set/' "$DEFCONFIG"
+          fi
+
+      - name: Configure and compile kernel (Image.gz-dtb)
+        id: build
+        run: |
+          export PATH="$HOME/clang/bin:$PATH"
+          export ARCH=arm64
+          export SUBARCH=arm64
+          export KBUILD_BUILD_USER=w4xone
+          export KBUILD_BUILD_HOST=hyperos
+
+          VARIANT="${{ matrix.variant }}"
+          BUILD_NUM="${{ needs.prepare.outputs.build_num }}"
+          DATE_STR="${{ needs.prepare.outputs.date_str }}"
+          CLEAN_NAME="${{ needs.prepare.outputs.clean_name }}"
+          BASE_NAME="${CLEAN_NAME}_${BUILD_NUM}${DATE_STR}"
+          FILE_BASE_NAME="${BASE_NAME}-${VARIANT}"
+          FULL_LOCALVERSION="-${BASE_NAME}"
+          echo "Kernel LOCALVERSION: ${FULL_LOCALVERSION}"
+          echo "Artifact/ZIP base name: ${FILE_BASE_NAME}"
+          echo "base_name=${BASE_NAME}" >> "$GITHUB_OUTPUT"
+          echo "file_base_name=${FILE_BASE_NAME}" >> "$GITHUB_OUTPUT"
+
+          mkdir -p out
+          make O=out ARCH=arm64 \
+            CC=clang LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            "${{ inputs.defconfig }}"
+
+          ./scripts/config --file out/.config \
+            --set-str CONFIG_LOCALVERSION "${FULL_LOCALVERSION}" \
+            --disable CONFIG_LOCALVERSION_AUTO
+
+          if [ "$VARIANT" = "KazeSU" ]; then
+            ./scripts/config --file out/.config \
+              --enable CONFIG_KSU \
+              --enable CONFIG_KSU_MANUAL_HOOK \
+              --disable CONFIG_KSU_TRACEPOINT_HOOK \
+              --enable CONFIG_KSU_MANUAL_HOOK_AUTO_SETUID_HOOK \
+              --enable CONFIG_KSU_MANUAL_HOOK_AUTO_INITRC_HOOK \
+              --disable CONFIG_KSU_MANUAL_HOOK_AUTO_INPUT_HOOK \
+              --enable CONFIG_KSU_MANUAL_SU \
+              --enable CONFIG_KSU_STEALTH \
+              --enable CONFIG_KSU_DISABLE_SAFEMODE \
+              --enable CONFIG_KPM \
+              --enable CONFIG_KSU_SUSFS \
+              --enable CONFIG_KSU_SUSFS_SUS_PATH \
+              --enable CONFIG_KSU_SUSFS_SUS_MOUNT \
+              --enable CONFIG_KSU_SUSFS_SUS_KSTAT \
+              --enable CONFIG_KSU_SUSFS_SPOOF_UNAME \
+              --enable CONFIG_KSU_SUSFS_ENABLE_LOG \
+              --enable CONFIG_KSU_SUSFS_HIDE_KSU_SUSFS_SYMBOLS \
+              --enable CONFIG_KSU_SUSFS_SPOOF_CMDLINE_OR_BOOTCONFIG \
+              --enable CONFIG_KSU_SUSFS_OPEN_REDIRECT \
+              --enable CONFIG_KSU_SUSFS_SUS_MAP \
+              --enable CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER \
+              --enable CONFIG_NOMOUNT \
+              --enable CONFIG_HYPER_PROFILES \
+              --enable CONFIG_CPU_FREQ_GOV_CONSERVATIVE
+          else
+            ./scripts/config --file out/.config \
+              --disable CONFIG_KSU \
+              --disable CONFIG_KSU_SUSFS \
+              --disable CONFIG_KPM \
+              --disable CONFIG_NOMOUNT \
+              --enable CONFIG_HYPER_PROFILES \
+              --enable CONFIG_CPU_FREQ_GOV_CONSERVATIVE
+          fi
+
+          make -j"$(nproc)" O=out ARCH=arm64 \
+            CC=clang LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            olddefconfig
+
+          if [ "$VARIANT" != "Vanilla" ]; then
+            make -j"$(nproc)" O=out ARCH=arm64 \
+              CC=clang LLVM=1 LLVM_IAS=1 \
+              CROSS_COMPILE=aarch64-linux-gnu- \
+              headers_install INSTALL_HDR_PATH="$PWD/out/usr"
+          fi
+
+          make -j"$(nproc)" O=out ARCH=arm64 \
+            CC=clang LLVM=1 LLVM_IAS=1 \
+            CROSS_COMPILE=aarch64-linux-gnu- \
+            Image.gz-dtb
+
+          ls -lh out/arch/arm64/boot/Image.gz-dtb
+
+      - name: Package AROMA-Next + AnyKernel3 GUI installer ZIP
+        id: package
+        run: |
+          BASE_NAME="${{ steps.build.outputs.base_name }}"
+          FILE_BASE_NAME="${{ steps.build.outputs.file_base_name }}"
+          VARIANT="${{ matrix.variant }}"
+          ZIP_NAME="${FILE_BASE_NAME}.zip"
+          chmod +x scripts/package_installer.sh
+          ./scripts/package_installer.sh \
+            --image out/arch/arm64/boot/Image.gz-dtb \
+            --variant "${VARIANT}" \
+            --title "HyperKernel Rosemary" \
+            --version "${BASE_NAME}" \
+            --author "FinalEditing" \
+            --output "${ZIP_NAME}"
+          echo "base_name=${BASE_NAME}" >> "$GITHUB_OUTPUT"
+          echo "file_base_name=${FILE_BASE_NAME}" >> "$GITHUB_OUTPUT"
+          echo "zip_name=${ZIP_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload GUI Installer ZIP & Image.gz-dtb
+        uses: actions/upload-artifact@v6
+        with:
+          name: ${{ steps.package.outputs.file_base_name }}
+          path: |
+            ${{ steps.package.outputs.zip_name }}
+            out/arch/arm64/boot/Image.gz-dtb
+          retention-days: 14
+
+  bundle:
+    needs: [prepare, build]
+    if: ${{ needs.prepare.outputs.is_all == 'true' }}
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Download edition artifacts
+        uses: actions/download-artifact@v8
+        with:
+          path: collected
+
+      - name: Gather flashable ZIPs into release bundle
+        run: |
+          mkdir -p bundle_zips
+          find collected -type f -name "*.zip" -exec cp {} bundle_zips/ \;
+          ls -lh bundle_zips/
+
+      - name: Upload combined ZIP bundle
+        uses: actions/upload-artifact@v6
+        with:
+          name: ${{ needs.prepare.outputs.clean_name }}_${{ needs.prepare.outputs.build_num }}${{ needs.prepare.outputs.date_str }}_Release
+          path: bundle_zips/*.zip
+          retention-days: 14
