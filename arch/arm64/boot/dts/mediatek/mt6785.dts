@@ -161,15 +161,15 @@ page_owner=on loop.max_part=7";
 		};
 		opp13 {
 			opp-hz = /bits/ 64 <1923000000>;
-			opp-microvolt = <1062500>;
+			opp-microvolt = <1056250>;
 		};
 		opp14 {
 			opp-hz = /bits/ 64 <1986000000>;
-			opp-microvolt = <1093750>;
+			opp-microvolt = <1081250>;
 		};
 		opp15 {
 			opp-hz = /bits/ 64 <2050000000>;
-			opp-microvolt = <1118750>;
+			opp-microvolt = <1100000>;
 		};
 	};
 

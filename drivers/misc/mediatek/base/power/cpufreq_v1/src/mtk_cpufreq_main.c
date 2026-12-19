@@ -1245,8 +1245,10 @@ static int _mt_cpufreq_init(struct cpufreq_policy *policy)
 
 		/* use cur phy freq is better */
 		policy->cur = cpu_dvfs_get_cur_freq(p);
-		policy->max = policy->cpuinfo.max_freq;
-		policy->min = policy->cpuinfo.min_freq;
+		policy->max = cpu_dvfs_get_freq_by_idx(p,
+				p->idx_opp_ppm_limit);
+		policy->min = cpu_dvfs_get_freq_by_idx(p,
+				p->idx_opp_ppm_base);
 		p->mt_policy = policy;
 		p->armpll_is_available = 1;
 
