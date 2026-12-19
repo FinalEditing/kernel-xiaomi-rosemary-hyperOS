@@ -251,6 +251,7 @@ int hyper_cpufreq_set_governor(int cpu, const char *gov_name);
 void hyper_profiles_on_gov_selected(int cpu, const char *gov_name);
 ssize_t hyper_profiles_append_avail_govs(char *buf, ssize_t cur_len,
 					 ssize_t max_len);
+ssize_t hyper_profiles_get_cpufreq_gov(char *buf, ssize_t max_len);
 bool hyper_profiles_try_apply_by_name(const char *name);
 #else
 static inline void hyper_profiles_on_gov_selected(int cpu,
@@ -260,6 +261,10 @@ static inline ssize_t hyper_profiles_append_avail_govs(char *buf,
 						       ssize_t max_len)
 {
 	return cur_len;
+}
+static inline ssize_t hyper_profiles_get_cpufreq_gov(char *buf, ssize_t max_len)
+{
+	return 0;
 }
 static inline bool hyper_profiles_try_apply_by_name(const char *name)
 {

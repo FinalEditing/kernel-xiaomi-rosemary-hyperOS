@@ -31,7 +31,7 @@
 #include <mtk_gpufreq.h>
 #include <mtk_ppm_api.h>
 
-#define HYPER_PROFILES_VERSION		"1.3"
+#define HYPER_PROFILES_VERSION		"1.4"
 #define HYPER_CLUSTER0_CPU		0
 #define HYPER_CLUSTER1_CPU		6
 #define HYPER_NUM_CLUSTERS		2
@@ -71,6 +71,8 @@ static unsigned int hp_gov_sync_pending;
 static char hp_gov_sync_name[HYPER_NUM_CLUSTERS][CPUFREQ_NAME_LEN];
 static bool hp_gov_auto_tune = true;
 static bool hp_expose_in_cpufreq = true;
+static bool hp_cpufreq_alias_mode;
+static int hp_force_target = -1;
 
 struct hp_cpufreq_alias {
 	const char *alias;
@@ -278,8 +280,13 @@ void hyper_profiles_on_gov_selected(int cpu, const char *gov_name)
 	unsigned long flags;
 	int cluster;
 
-	if (!gov_name || !*gov_name || !READ_ONCE(hp_wq) ||
-	    !READ_ONCE(hp_gov_auto_tune))
+	if (!gov_name || !*gov_name)
+		return;
+
+	/* Direct real-governor selection leaves hp_* cpufreq display mode. */
+	WRITE_ONCE(hp_cpufreq_alias_mode, false);
+
+	if (!READ_ONCE(hp_wq) || !READ_ONCE(hp_gov_auto_tune))
 		return;
 
 	cluster = (cpu >= HYPER_CLUSTER1_CPU) ? 1 : 0;
@@ -292,6 +299,25 @@ void hyper_profiles_on_gov_selected(int cpu, const char *gov_name)
 	queue_work(hp_wq, &hp_gov_sync_work);
 }
 EXPORT_SYMBOL(hyper_profiles_on_gov_selected);
+
+ssize_t hyper_profiles_get_cpufreq_gov(char *buf, ssize_t max_len)
+{
+	enum hyper_profile_id eff_id;
+	int i;
+
+	if (!READ_ONCE(hp_expose_in_cpufreq) ||
+	    !READ_ONCE(hp_cpufreq_alias_mode) || max_len <= 2)
+		return 0;
+
+	eff_id = READ_ONCE(hp_effective_profile);
+	for (i = 0; i < ARRAY_SIZE(hp_cpufreq_aliases); i++) {
+		if (hp_cpufreq_aliases[i].id == eff_id)
+			return scnprintf(buf, max_len, "%s\n",
+					 hp_cpufreq_aliases[i].alias);
+	}
+	return 0;
+}
+EXPORT_SYMBOL(hyper_profiles_get_cpufreq_gov);
 
 ssize_t hyper_profiles_append_avail_govs(char *buf, ssize_t cur_len,
 					 ssize_t max_len)
@@ -316,6 +342,7 @@ EXPORT_SYMBOL(hyper_profiles_append_avail_govs);
 bool hyper_profiles_try_apply_by_name(const char *name)
 {
 	enum hyper_profile_id target = HYPER_PROFILE_MAX;
+	unsigned long flags;
 	int i;
 
 	if (!name || !*name || !READ_ONCE(hp_wq))
@@ -341,14 +368,25 @@ bool hyper_profiles_try_apply_by_name(const char *name)
 	if (target == HYPER_PROFILE_MAX)
 		return false;
 
+	/* Drop any pending real-governor auto-tune so it cannot race us. */
+	spin_lock_irqsave(&hp_gov_sync_lock, flags);
+	hp_gov_sync_pending = 0;
+	spin_unlock_irqrestore(&hp_gov_sync_lock, flags);
+
 	mutex_lock(&hp_lock);
 	hp_user_profile = target;
 	strlcpy(hp_gov_override, "auto", sizeof(hp_gov_override));
-	hp_effective_profile = target;
+	hp_low_batt_active = false;
+	hp_force_target = (int)target;
+	WRITE_ONCE(hp_effective_profile, target);
+	WRITE_ONCE(hp_cpufreq_alias_mode, true);
 	mutex_unlock(&hp_lock);
 
+	/* Apply synchronously (caller holds neither cpus_read_lock nor rwsem). */
 	queue_work(hp_wq, &hp_apply_work);
-	pr_info("cpufreq selector triggered profile %d (%s)\n",
+	flush_work(&hp_apply_work);
+
+	pr_info("cpufreq selector applied profile %d (%s) synchronously\n",
 		target, hyper_profiles[target].name);
 	return true;
 }
@@ -507,8 +545,13 @@ static void hp_apply_work_fn(struct work_struct *work)
 	enum hyper_profile_id target;
 
 	mutex_lock(&hp_lock);
-	target = hp_compute_target_locked();
-	hp_effective_profile = target;
+	if (hp_force_target >= 0 && hp_force_target < HYPER_PROFILE_MAX) {
+		target = (enum hyper_profile_id)hp_force_target;
+		hp_force_target = -1;
+	} else {
+		target = hp_compute_target_locked();
+	}
+	WRITE_ONCE(hp_effective_profile, target);
 	mutex_unlock(&hp_lock);
 
 	hp_apply_profile_full(target, false, 0);
@@ -861,6 +904,8 @@ static ssize_t governor_override_store(struct kobject *kobj,
 
 	mutex_lock(&hp_lock);
 	strlcpy(hp_gov_override, name, sizeof(hp_gov_override));
+	if (strcmp(name, "auto"))
+		WRITE_ONCE(hp_cpufreq_alias_mode, false);
 	mutex_unlock(&hp_lock);
 
 	queue_work(hp_wq, &hp_apply_work);
@@ -1030,12 +1075,14 @@ static ssize_t status_show(struct kobject *kobj,
 			 "effective_profile: %d (%s)\n"
 			 "governor_override: %s\n"
 			 "gov_auto_tune: %u\n"
+			 "cpufreq_alias_mode: %u\n"
 			 "auto_switch: %u (screen_off=%u, low_batt=%u, th=%u%%)\n"
 			 "lock_mode: 0x%x\n",
 			 HYPER_PROFILES_VERSION,
 			 user_id, hyper_profiles[user_id].name,
 			 eff_id, p->name,
 			 ov, auto_tune ? 1 : 0,
+			 READ_ONCE(hp_cpufreq_alias_mode) ? 1 : 0,
 			 auto_sw ? 1 : 0, scr_off ? 1 : 0,
 			 lb_act ? 1 : 0, batt_th, lock_mask);
 

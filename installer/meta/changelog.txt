@@ -13,14 +13,16 @@ HyperKernel Rosemary (4.19.325) — Changelog
   + Re-opening this exact ZIP automatically detects saved backups and
     lets you restore your old kernel with pre-write and read-back
     SHA-256 verification.
-+ In-kernel hyper_profiles v1.1 (8 profiles linked with CPU governors):
++ In-kernel hyper_profiles v1.4 (8 profiles linked with CPU governors):
   + balanced (schedutil/schedutil), powersave (conservative/conservative),
     ultra_battery (conservative/powersave), performance (schedutil/ondemand),
     gaming (schedutil/ondemand), gaming_max (performance/performance),
     cool_multitask (conservative/conservative), screen_off (powersave/powersave)
-  + Each profile applies tuned governor parameters + optional
-    governor_override (auto|schedutil|conservative|ondemand|performance|powersave)
-  + Live read-back in /sys/kernel/hyper_profiles/governor_params
+  + Exposes hp_* selectors directly in cpufreq scaling_available_governors
+    (FKM compatible) with synchronous full-profile apply & persistent
+    scaling_governor display (governor_override, gov_auto_tune=1,
+    expose_in_cpufreq=1)
+  + Live read-back in /sys/kernel/hyper_profiles/governor_params & status
 + KazeSU Edition features (omitted in Vanilla edition):
   + Vendored KazeSU (35076) pinned to Rosemary Manager signature
   + SUSFS v2.4.0 with runtime verification & PRIORITY_UID_FILTER

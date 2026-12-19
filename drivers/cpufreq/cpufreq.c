@@ -744,6 +744,12 @@ static ssize_t show_cpuinfo_cur_freq(struct cpufreq_policy *policy,
  */
 static ssize_t show_scaling_governor(struct cpufreq_policy *policy, char *buf)
 {
+#ifdef CONFIG_HYPER_PROFILES
+	ssize_t hp_len = hyper_profiles_get_cpufreq_gov(buf, PAGE_SIZE);
+
+	if (hp_len > 0)
+		return hp_len;
+#endif
 	if (policy->policy == CPUFREQ_POLICY_POWERSAVE)
 		return sprintf(buf, "powersave\n");
 	else if (policy->policy == CPUFREQ_POLICY_PERFORMANCE)
@@ -769,11 +775,6 @@ static ssize_t store_scaling_governor(struct cpufreq_policy *policy,
 	ret = sscanf(buf, "%15s", str_governor);
 	if (ret != 1)
 		return -EINVAL;
-
-#ifdef CONFIG_HYPER_PROFILES
-	if (hyper_profiles_try_apply_by_name(str_governor))
-		return count;
-#endif
 
 	if (cpufreq_parse_governor(str_governor, &new_policy))
 		return -EINVAL;
@@ -960,6 +961,21 @@ static ssize_t store(struct kobject *kobj, struct attribute *attr,
 
 	if (!fattr->store)
 		return -EIO;
+
+#ifdef CONFIG_HYPER_PROFILES
+	/*
+	 * Handle hp_* profile selectors before taking cpus_read_lock or
+	 * policy->rwsem so the full profile can be applied synchronously
+	 * without lock-order inversion.
+	 */
+	if (attr == &scaling_governor.attr) {
+		char str_governor[CPUFREQ_NAME_LEN];
+
+		if (sscanf(buf, "%15s", str_governor) == 1 &&
+		    hyper_profiles_try_apply_by_name(str_governor))
+			return count;
+	}
+#endif
 
 	/*
 	 * cpus_read_trylock() is used here to work around a circular lock
