@@ -8186,6 +8186,64 @@ static uint32_t kalPerMonUpdate(IN struct ADAPTER *prAdapter)
 		perf->ulRxTp[i] = (rxDiffBytes[i] / period) * MSEC_PER_SEC;
 
 		throughput += txDiffBytes[i] + rxDiffBytes[i];
+
+		/* Battery-friendly traffic-adaptive power save:
+		 * stay in Fast_PSP while idle/reading/screen-off, and enter
+		 * CAM only during active traffic (>= 256 KB/s ~ 2 Mbps),
+		 * returning to Fast_PSP after 3 idle intervals (< 64 KB/s).
+		 */
+		{
+			static u8 adaptive_cam[BSS_DEFAULT_NUM];
+			static u8 idle_cnt[BSS_DEFAULT_NUM];
+			unsigned long total_tp =
+				perf->ulTxTp[i] + perf->ulRxTp[i];
+
+			if (bss && bss->eNetworkType == NETWORK_TYPE_AIS &&
+			    !prAdapter->fgEnDbgPowerMode) {
+				if (glue->fgIsInSuspendMode ||
+				    bss->eConnectionState !=
+					    MEDIA_STATE_CONNECTED) {
+					if (adaptive_cam[i]) {
+						adaptive_cam[i] = 0;
+						idle_cnt[i] = 0;
+						prAdapter->rWlanInfo
+							.u4PowerSaveFlag[i] |=
+							PS_SYNC_WITH_FW;
+						nicConfigPowerSaveProfile(
+							prAdapter, i,
+							Param_PowerModeFast_PSP,
+							FALSE, PS_CALLER_TP);
+					}
+				} else if (total_tp >= 262144UL) {
+					idle_cnt[i] = 0;
+					if (!adaptive_cam[i]) {
+						adaptive_cam[i] = 1;
+						prAdapter->rWlanInfo
+							.u4PowerSaveFlag[i] |=
+							PS_SYNC_WITH_FW;
+						nicConfigPowerSaveProfile(
+							prAdapter, i,
+							Param_PowerModeCAM,
+							FALSE, PS_CALLER_TP);
+					}
+				} else if (adaptive_cam[i] &&
+					   total_tp < 65536UL) {
+					if (++idle_cnt[i] >= 3) {
+						adaptive_cam[i] = 0;
+						idle_cnt[i] = 0;
+						prAdapter->rWlanInfo
+							.u4PowerSaveFlag[i] |=
+							PS_SYNC_WITH_FW;
+						nicConfigPowerSaveProfile(
+							prAdapter, i,
+							Param_PowerModeFast_PSP,
+							FALSE, PS_CALLER_TP);
+					}
+				} else if (adaptive_cam[i]) {
+					idle_cnt[i] = 0;
+				}
+			}
+		}
 	}
 
 	perf->ulThroughput = throughput * MSEC_PER_SEC;

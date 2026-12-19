@@ -2258,30 +2258,15 @@ uint32_t nicPmIndicateBssConnected(IN struct ADAPTER
 		rCmdIndicatePmBssConnected.fgIsUapsdConnection = 0;
 	}
 
-	{
-		uint32_t rStatus = wlanSendSetQueryCmd(prAdapter,
-		   CMD_ID_INDICATE_PM_BSS_CONNECTED,
-		   TRUE,
-		   FALSE,
-		   FALSE,
-		   NULL,
-		   NULL,
-		   sizeof(struct CMD_INDICATE_PM_BSS_CONNECTED),
-		   (uint8_t *)&rCmdIndicatePmBssConnected, NULL, 0);
-
-		/* Immediately switch newly connected AIS BSS to CAM while
-		 * screen is ON so FW does not stay in Fast_PSP after boot.
-		 */
-		if (prBssInfo->eNetworkType == NETWORK_TYPE_AIS &&
-		    prAdapter->prGlueInfo &&
-		    !prAdapter->prGlueInfo->fgIsInSuspendMode &&
-		    !prAdapter->fgEnDbgPowerMode) {
-			nicConfigPowerSaveProfile(prAdapter, ucBssIndex,
-						  Param_PowerModeCAM,
-						  FALSE, PS_CALLER_COMMON);
-		}
-		return rStatus;
-	}
+	return wlanSendSetQueryCmd(prAdapter,
+	   CMD_ID_INDICATE_PM_BSS_CONNECTED,
+	   TRUE,
+	   FALSE,
+	   FALSE,
+	   NULL,
+	   NULL,
+	   sizeof(struct CMD_INDICATE_PM_BSS_CONNECTED),
+	   (uint8_t *)&rCmdIndicatePmBssConnected, NULL, 0);
 }
 
 /*----------------------------------------------------------------------------*/
@@ -2397,34 +2382,7 @@ nicConfigPowerSaveProfile(IN struct ADAPTER *prAdapter,
 		return WLAN_STATUS_NOT_SUPPORTED;
 	}
 
-	{
-		uint8_t ucPrevProfile =
-			prAdapter->rWlanInfo.arPowerSaveMode[ucBssIndex].ucPsProfile;
-
-		/* Keep active Wi-Fi in CAM while screen is ON to eliminate
-		 * DTIM sleep stalls (150-300 ms spikes); allow Fast_PSP /
-		 * MAX_PSP when screen is OFF (suspend mode).
-		 */
-		if (prAdapter->prGlueInfo &&
-		    !prAdapter->prGlueInfo->fgIsInSuspendMode &&
-		    !prAdapter->fgEnDbgPowerMode &&
-		    ePwrMode != Param_PowerModeCAM) {
-			ePwrMode = Param_PowerModeCAM;
-		}
-
-		nicPowerSaveInfoMap(prAdapter, ucBssIndex, ePwrMode, ucCaller);
-
-		/* Always sync FW when the effective PS profile changes (or on
-		 * explicit CAM enforcement at connect/resume) so a stale
-		 * caller bit cannot suppress CMD_ID_POWER_SAVE_MODE.
-		 */
-		if (ucPrevProfile != (uint8_t)ePwrMode ||
-		    (ucCaller == PS_CALLER_COMMON &&
-		     ePwrMode == Param_PowerModeCAM)) {
-			prAdapter->rWlanInfo.u4PowerSaveFlag[ucBssIndex] |=
-				PS_SYNC_WITH_FW;
-		}
-	}
+	nicPowerSaveInfoMap(prAdapter, ucBssIndex, ePwrMode, ucCaller);
 
 	prAdapter->rWlanInfo.arPowerSaveMode[ucBssIndex].ucBssIndex
 		= ucBssIndex;

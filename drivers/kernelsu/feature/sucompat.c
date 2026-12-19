@@ -295,21 +295,22 @@ long ksu_handle_execveat_sucompat(const char __user **filename_user, int orig_nr
  */
 int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode, int *__unused_flags)
 {
-    char path[sizeof(su_path) + 1] = { 0 };
+    char path[sizeof(su_path) + 1];
     const struct cred *old_cred;
 
-    if (!ksu_su_compat_enabled)
+    if (likely(!ksu_su_compat_enabled))
         return 0;
 
-    if (ksu_hideapps_is_current_hidden(KSU_HIDEAPP_FLAG_SUPERCALL_BLACKOUT))
+    if (likely(!ksu_is_allow_uid_for_current(current_uid().val)))
         return 0;
 
-    if (!ksu_is_allow_uid_for_current(current_uid().val))
+    if (unlikely(ksu_hideapps_is_current_hidden(KSU_HIDEAPP_FLAG_SUPERCALL_BLACKOUT)))
         return 0;
 
     if (!filename_user || !*filename_user)
         return 0;
 
+    memset(path, 0, sizeof(path));
     ksu_strncpy_from_user_nofault(path, *filename_user, sizeof(path));
 
     if (unlikely(!memcmp(path, su_path, sizeof(su_path)))) {
@@ -328,21 +329,22 @@ int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode,
 
 int ksu_handle_stat(int *dfd, const char __user **filename_user, int *flags)
 {
-    char path[sizeof(su_path) + 1] = { 0 };
+    char path[sizeof(su_path) + 1];
     const struct cred *old_cred;
 
-    if (!ksu_su_compat_enabled)
+    if (likely(!ksu_su_compat_enabled))
         return 0;
 
-    if (ksu_hideapps_is_current_hidden(KSU_HIDEAPP_FLAG_SUPERCALL_BLACKOUT))
+    if (likely(!ksu_is_allow_uid_for_current(current_uid().val)))
         return 0;
 
-    if (!ksu_is_allow_uid_for_current(current_uid().val))
+    if (unlikely(ksu_hideapps_is_current_hidden(KSU_HIDEAPP_FLAG_SUPERCALL_BLACKOUT)))
         return 0;
 
     if (!filename_user || !*filename_user)
         return 0;
 
+    memset(path, 0, sizeof(path));
     ksu_strncpy_from_user_nofault(path, *filename_user, sizeof(path));
 
     if (unlikely(!memcmp(path, su_path, sizeof(su_path)))) {

@@ -155,9 +155,9 @@ void tcp_time_wait(struct sock *sk, int state, int timeo);
 #define TCP_RESOURCE_PROBE_INTERVAL ((unsigned)(HZ/2U)) /* Maximal interval between probes
 					                 * for local resources.
 					                 */
-#define TCP_KEEPALIVE_TIME	(300*HZ)	/* five minutes for faster dead-link recovery */
+#define TCP_KEEPALIVE_TIME	(1200*HZ)	/* 20 min: battery-friendly dead-link recovery */
 #define TCP_KEEPALIVE_PROBES	5		/* Max of 5 keepalive probes	*/
-#define TCP_KEEPALIVE_INTVL	(30*HZ)
+#define TCP_KEEPALIVE_INTVL	(60*HZ)
 
 #define MAX_TCP_KEEPIDLE	32767
 #define MAX_TCP_KEEPINTVL	32767

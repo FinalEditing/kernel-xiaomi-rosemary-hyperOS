@@ -364,20 +364,41 @@ static inline bool ksu_hideapp_flags_match(unsigned long *flags)
 	return false;
 }
 
+static inline bool ksu_hideapp_any_inode_flag(const unsigned long *flags)
+{
+	return unlikely(test_bit(AS_FLAGS_KSU_HIDEAPP_PATH, flags) ||
+			test_bit(AS_FLAGS_KSU_HIDEAPP_CUSTOM_PATH, flags) ||
+			test_bit(AS_FLAGS_KSU_HIDEAPP_CLOAK_PATH, flags));
+}
+
 static bool ksu_hideapp_is_inode_hidden(struct inode *inode)
 {
 	struct fuse_inode *fi;
+	bool self_match;
+	bool is_fuse;
 
 	if (!inode || !inode->i_mapping)
 		return false;
-	if (!ksu_hideapps_is_current_hidden(0))
+
+	self_match = ksu_hideapp_any_inode_flag(&inode->i_mapping->flags);
+	is_fuse = inode->i_sb && inode->i_sb->s_magic == FUSE_SUPER_MAGIC;
+	if (likely(!self_match && !is_fuse))
 		return false;
-	if (unlikely(ksu_hideapp_flags_match(&inode->i_mapping->flags) &&
-		     is_i_uid_not_allowed(inode->i_uid.val)))
-		return true;
-	if (inode->i_sb && inode->i_sb->s_magic == FUSE_SUPER_MAGIC) {
+
+	if (self_match) {
+		if (!ksu_hideapps_is_current_hidden(0))
+			return false;
+		if (ksu_hideapp_flags_match(&inode->i_mapping->flags) &&
+		    is_i_uid_not_allowed(inode->i_uid.val))
+			return true;
+	}
+	if (is_fuse) {
 		fi = get_fuse_inode(inode);
 		if (!fi || !fi->inode.i_mapping)
+			return false;
+		if (likely(!ksu_hideapp_any_inode_flag(&fi->inode.i_mapping->flags)))
+			return false;
+		if (!ksu_hideapps_is_current_hidden(0))
 			return false;
 		return unlikely(ksu_hideapp_flags_match(&fi->inode.i_mapping->flags) &&
 				is_i_uid_not_allowed(fi->inode.i_uid.val));

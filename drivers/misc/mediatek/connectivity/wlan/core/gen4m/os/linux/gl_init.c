@@ -3708,41 +3708,6 @@ void wlanSetSuspendMode(struct GLUE_INFO *prGlueInfo,
 #endif
 		kalSetNetAddressFromInterface(prGlueInfo, prDev, fgEnable);
 		wlanNotifyFwSuspend(prGlueInfo, prDev, fgEnable);
-
-		/* Keep Wi-Fi in CAM while screen is ON to avoid sleep/beacon
-		 * stalls and latency spikes; re-enable Fast_PSP when screen
-		 * turns OFF to preserve standby battery life.
-		 */
-		{
-			uint8_t ucBssIdx = wlanGetBssIdx(prDev);
-
-			if (IS_BSS_INDEX_VALID(ucBssIdx) &&
-			    prGlueInfo->prAdapter &&
-			    !prGlueInfo->prAdapter->fgEnDbgPowerMode) {
-				struct BSS_INFO *prBssInfo =
-					GET_BSS_INFO_BY_INDEX(
-						prGlueInfo->prAdapter,
-						ucBssIdx);
-
-				if (prBssInfo &&
-				    prBssInfo->eConnectionState ==
-					    MEDIA_STATE_CONNECTED &&
-				    (!fgEnable || prBssInfo->fgTIMPresent)) {
-					struct PARAM_POWER_MODE_ rPowerMode;
-
-					rPowerMode.ucBssIdx = ucBssIdx;
-					rPowerMode.ePowerMode = fgEnable ?
-						Param_PowerModeFast_PSP :
-						Param_PowerModeCAM;
-					kalIoctl(prGlueInfo,
-						wlanoidSet802dot11PowerSaveProfile,
-						&rPowerMode,
-						sizeof(rPowerMode),
-						FALSE, FALSE, TRUE,
-						&u4SetInfoLen);
-				}
-			}
-		}
 	}
 }
 

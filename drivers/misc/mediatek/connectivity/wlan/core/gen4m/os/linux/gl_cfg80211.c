@@ -2230,9 +2230,7 @@ int mtk_cfg80211_set_power_mgmt(struct wiphy *wiphy,
 		    !prBssInfo->fgTIMPresent)
 			return -EFAULT;
 
-		if (!prGlueInfo->fgIsInSuspendMode)
-			rPowerMode.ePowerMode = Param_PowerModeCAM;
-		else if (timeout == -1)
+		if (timeout == -1)
 			rPowerMode.ePowerMode = Param_PowerModeFast_PSP;
 		else
 			rPowerMode.ePowerMode = Param_PowerModeMAX_PSP;

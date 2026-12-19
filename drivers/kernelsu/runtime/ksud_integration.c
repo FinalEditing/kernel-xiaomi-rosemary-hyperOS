@@ -621,8 +621,13 @@ static void ksu_adjust_init_rc_size(void __user *st_size_ptr, size_t size_len)
 
 static bool ksu_stat_is_init_rc(unsigned int fd)
 {
-    struct file *file = fget(fd);
+    struct file *file;
     bool is_rc = false;
+
+    if (likely(READ_ONCE(ksu_boot_completed) || strcmp(current->comm, "init")))
+        return false;
+
+    file = fget(fd);
 
     if (file) {
         if (is_init_rc(file)) {
