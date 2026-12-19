@@ -24,7 +24,8 @@ HyperKernel Rosemary (4.19.325) — Changelog
     expose_in_cpufreq=1)
   + Live read-back in /sys/kernel/hyper_profiles/governor_params & status
 + KazeSU Edition features (omitted in Vanilla edition):
-  + Vendored KazeSU (35076) pinned to Rosemary Manager signature
+  + Vendored KazeSU (35080, synced with FinalEditing/KazeSU 39869e34)
+    pinned to Rosemary Manager signature (V2-only, 0x352)
   + SUSFS v2.4.0 with runtime verification & PRIORITY_UID_FILTER
   + Hideapps SU ABI v3 & True Stock SELinux Hide
     + Fixed /proc/self hiding when hidden UID retains KSU domain
@@ -33,3 +34,18 @@ HyperKernel Rosemary (4.19.325) — Changelog
     + Post-boot SUSFS enforcement in 90_susfs_rosemary.sh
   + NoMount, Stealth, Disable-Safemode, Manual-SU
   + Native ARM64 KPM Runtime ported to Linux 4.19.325
++ Wi-Fi & Network Stack Optimization (100% Built-in Kernel, No Scripts):
+  + TCP BBR enabled as default (BIC removed from MTK Kconfig.default;
+    CUBIC/Westwood/HTCP kept available)
+  + FQ (default pacing for BBR), FQ_CoDel, CoDel, CAKE, and SFQ built-in
+    (eliminating legacy pfifo_fast bufferbloat on wlan0 & ccmni*)
+  + Tuned kernel defaults: netdev_max_backlog=4096, netdev_budget=600,
+    optmem_max=65536, somaxconn=1024, tcp_fastopen=3,
+    tcp_slow_start_after_idle=0, tcp_notsent_lowat=131072,
+    tcp_fin_timeout=20s, faster keepalive (300s / 30s / 5)
+  + MediaTek gen4m Wi-Fi driver upgrades:
+    + Auto Screen-ON CAM (zero power-save stalls) / Screen-OFF Fast_PSP
+    + Native in-kernel RPS & XPS steering across CPUs 0-5 on wlan0
+    + GRO threshold lowered to 10 Mbps (50 -> 10 Mbps for 2.4/5 GHz)
+    + tx_queue_len 3000 -> 1000 and higher TX/RX batch loops
+      (Rx2Os=12, HifTx=4, OsTx=2, Rx2Reorder=4)

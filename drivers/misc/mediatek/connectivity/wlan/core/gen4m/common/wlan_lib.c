@@ -7630,13 +7630,13 @@ void wlanInitFeatureOption(IN struct ADAPTER *prAdapter)
 					prAdapter, "IstLoop",
 					CFG_IST_LOOP_COUNT);
 	prWifiVar->u4Rx2OsLoopCount = (uint32_t) wlanCfgGetUint32(
-					prAdapter, "Rx2OsLoop", 4);
+					prAdapter, "Rx2OsLoop", 12);
 	prWifiVar->u4HifTxloopCount = (uint32_t) wlanCfgGetUint32(
-					prAdapter, "HifTxLoop", 1);
+					prAdapter, "HifTxLoop", 4);
 	prWifiVar->u4TxFromOsLoopCount = (uint32_t) wlanCfgGetUint32(
-					prAdapter, "OsTxLoop", 1);
+					prAdapter, "OsTxLoop", 2);
 	prWifiVar->u4TxRxLoopCount = (uint32_t) wlanCfgGetUint32(
-					prAdapter, "Rx2ReorderLoop", 1);
+					prAdapter, "Rx2ReorderLoop", 4);
 	prWifiVar->u4TxIntThCount = (uint32_t) wlanCfgGetUint32(
 					prAdapter, "IstTxTh",
 					HIF_IST_TX_THRESHOLD);
@@ -8113,7 +8113,7 @@ void wlanInitFeatureOption(IN struct ADAPTER *prAdapter)
 	prWifiVar->ucGROFlushTimeout = (uint32_t) wlanCfgGetUint32(
 			prAdapter, "GROFlushTimeout", 1);
 	prWifiVar->ucGROEnableTput = (uint32_t) wlanCfgGetUint32(
-			prAdapter, "GROEnableTput", 6250000);
+			prAdapter, "GROEnableTput", 1250000);
 #endif
 	prWifiVar->ucMsduReportTimeout =
 		(uint8_t) wlanCfgGetUint32(prAdapter,

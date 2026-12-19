@@ -3521,6 +3521,16 @@ static inline void netif_wake_subqueue(struct net_device *dev, u16 queue_index)
 	netif_tx_wake_queue(txq);
 }
 
+#ifdef CONFIG_RPS
+int netdev_set_rps_cpumask(struct net_device *dev, const struct cpumask *mask);
+#else
+static inline int netdev_set_rps_cpumask(struct net_device *dev,
+					 const struct cpumask *mask)
+{
+	return 0;
+}
+#endif
+
 #ifdef CONFIG_XPS
 int netif_set_xps_queue(struct net_device *dev, const struct cpumask *mask,
 			u16 index);

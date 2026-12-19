@@ -715,35 +715,20 @@ static ssize_t show_rps_map(struct netdev_rx_queue *queue, char *buf)
 	return len < PAGE_SIZE ? len : -EINVAL;
 }
 
-static ssize_t store_rps_map(struct netdev_rx_queue *queue,
-			     const char *buf, size_t len)
+static DEFINE_MUTEX(rps_map_mutex);
+
+static int __netdev_set_queue_rps_map(struct netdev_rx_queue *queue,
+				      const struct cpumask *mask)
 {
 	struct rps_map *old_map, *map;
-	cpumask_var_t mask;
-	int err, cpu, i;
-	static DEFINE_MUTEX(rps_map_mutex);
-
-	if (!capable(CAP_NET_ADMIN))
-		return -EPERM;
-
-	if (!alloc_cpumask_var(&mask, GFP_KERNEL))
-		return -ENOMEM;
-
-	err = bitmap_parse(buf, len, cpumask_bits(mask), nr_cpumask_bits);
-	if (err) {
-		free_cpumask_var(mask);
-		return err;
-	}
+	int cpu, i = 0;
 
 	map = kzalloc(max_t(unsigned int,
 			    RPS_MAP_SIZE(cpumask_weight(mask)), L1_CACHE_BYTES),
 		      GFP_KERNEL);
-	if (!map) {
-		free_cpumask_var(mask);
+	if (!map)
 		return -ENOMEM;
-	}
 
-	i = 0;
 	for_each_cpu_and(cpu, mask, cpu_online_mask)
 		map->cpus[i++] = cpu;
 
@@ -769,8 +754,48 @@ static ssize_t store_rps_map(struct netdev_rx_queue *queue,
 	if (old_map)
 		kfree_rcu(old_map, rcu);
 
+	return 0;
+}
+
+int netdev_set_rps_cpumask(struct net_device *dev, const struct cpumask *mask)
+{
+	unsigned int i;
+	int err = 0;
+
+	if (!dev || !dev->_rx)
+		return -EINVAL;
+
+	for (i = 0; i < dev->num_rx_queues; i++) {
+		int ret = __netdev_set_queue_rps_map(&dev->_rx[i], mask);
+
+		if (ret && !err)
+			err = ret;
+	}
+	return err;
+}
+EXPORT_SYMBOL_GPL(netdev_set_rps_cpumask);
+
+static ssize_t store_rps_map(struct netdev_rx_queue *queue,
+			     const char *buf, size_t len)
+{
+	cpumask_var_t mask;
+	int err;
+
+	if (!capable(CAP_NET_ADMIN))
+		return -EPERM;
+
+	if (!alloc_cpumask_var(&mask, GFP_KERNEL))
+		return -ENOMEM;
+
+	err = bitmap_parse(buf, len, cpumask_bits(mask), nr_cpumask_bits);
+	if (err) {
+		free_cpumask_var(mask);
+		return err;
+	}
+
+	err = __netdev_set_queue_rps_map(queue, mask);
 	free_cpumask_var(mask);
-	return len;
+	return err ? err : len;
 }
 
 static ssize_t show_rps_dev_flow_table_cnt(struct netdev_rx_queue *queue,

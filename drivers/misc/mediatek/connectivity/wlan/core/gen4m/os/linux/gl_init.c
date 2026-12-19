@@ -2729,6 +2729,31 @@ static int32_t wlanNetRegister(struct wireless_dev *prWdev)
 				i4DevIdx = -1;
 				break;
 			}
+#if defined(CONFIG_RPS) || defined(CONFIG_XPS)
+			{
+				struct cpumask mask;
+				unsigned int cpu;
+				u16 txq;
+
+				cpumask_clear(&mask);
+				for (cpu = 0; cpu < 6; cpu++) {
+					if (cpu_possible(cpu))
+						cpumask_set_cpu(cpu, &mask);
+				}
+				if (!cpumask_empty(&mask)) {
+#ifdef CONFIG_RPS
+					netdev_set_rps_cpumask(
+						gprWdev[u4Idx]->netdev, &mask);
+#endif
+#ifdef CONFIG_XPS
+					for (txq = 0; txq < gprWdev[u4Idx]->netdev->real_num_tx_queues; txq++)
+						netif_set_xps_queue(
+							gprWdev[u4Idx]->netdev,
+							&mask, txq);
+#endif
+				}
+			}
+#endif
 		}
 
 		if (i4DevIdx != -1)
@@ -3399,10 +3424,8 @@ struct wireless_dev *wlanNetCreate(void *pvData,
 			goto netcreate_err;
 		}
 
-		/* Device can help us to save at most 3000 packets,
-		 * after we stopped queue
-		 */
-		prDevHandler->tx_queue_len = 3000;
+		/* Limit per-device queue depth to reduce wireless bufferbloat */
+		prDevHandler->tx_queue_len = 1000;
 		DBGLOG(INIT, INFO, "net_device prDev(0x%p) allocated\n",
 			prDevHandler);
 
@@ -3685,6 +3708,41 @@ void wlanSetSuspendMode(struct GLUE_INFO *prGlueInfo,
 #endif
 		kalSetNetAddressFromInterface(prGlueInfo, prDev, fgEnable);
 		wlanNotifyFwSuspend(prGlueInfo, prDev, fgEnable);
+
+		/* Keep Wi-Fi in CAM while screen is ON to avoid sleep/beacon
+		 * stalls and latency spikes; re-enable Fast_PSP when screen
+		 * turns OFF to preserve standby battery life.
+		 */
+		{
+			uint8_t ucBssIdx = wlanGetBssIdx(prDev);
+
+			if (IS_BSS_INDEX_VALID(ucBssIdx) &&
+			    prGlueInfo->prAdapter &&
+			    !prGlueInfo->prAdapter->fgEnDbgPowerMode) {
+				struct BSS_INFO *prBssInfo =
+					GET_BSS_INFO_BY_INDEX(
+						prGlueInfo->prAdapter,
+						ucBssIdx);
+
+				if (prBssInfo &&
+				    prBssInfo->eConnectionState ==
+					    MEDIA_STATE_CONNECTED &&
+				    (!fgEnable || prBssInfo->fgTIMPresent)) {
+					struct PARAM_POWER_MODE_ rPowerMode;
+
+					rPowerMode.ucBssIdx = ucBssIdx;
+					rPowerMode.ePowerMode = fgEnable ?
+						Param_PowerModeFast_PSP :
+						Param_PowerModeCAM;
+					kalIoctl(prGlueInfo,
+						wlanoidSet802dot11PowerSaveProfile,
+						&rPowerMode,
+						sizeof(rPowerMode),
+						FALSE, FALSE, TRUE,
+						&u4SetInfoLen);
+				}
+			}
+		}
 	}
 }
 
