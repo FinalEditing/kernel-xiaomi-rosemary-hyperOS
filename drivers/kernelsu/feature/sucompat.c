@@ -20,6 +20,9 @@
 #include <linux/version.h>
 #include <linux/sched/task_stack.h>
 #include <linux/ptrace.h>
+#ifdef CONFIG_KSU_SUSFS
+#include <linux/susfs_def.h>
+#endif
 
 #include "arch.h"
 #include "policy/allowlist.h"
@@ -301,6 +304,11 @@ int ksu_handle_faccessat(int *dfd, const char __user **filename_user, int *mode,
     if (likely(!ksu_su_compat_enabled))
         return 0;
 
+#ifdef CONFIG_KSU_SUSFS
+    if (likely(susfs_is_current_proc_no_su()))
+        return 0;
+#endif
+
     if (likely(!ksu_is_allow_uid_for_current(current_uid().val)))
         return 0;
 
@@ -334,6 +342,11 @@ int ksu_handle_stat(int *dfd, const char __user **filename_user, int *flags)
 
     if (likely(!ksu_su_compat_enabled))
         return 0;
+
+#ifdef CONFIG_KSU_SUSFS
+    if (likely(susfs_is_current_proc_no_su()))
+        return 0;
+#endif
 
     if (likely(!ksu_is_allow_uid_for_current(current_uid().val)))
         return 0;

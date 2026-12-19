@@ -466,7 +466,12 @@ SYSCALL_DEFINE4(newfstatat, int, dfd, const char __user *, filename,
 	int error;
 
 #ifdef CONFIG_KSU_MANUAL_HOOK
+#ifdef CONFIG_KSU_SUSFS
+	if (unlikely(!susfs_is_current_proc_no_su()))
+		ksu_handle_stat(&dfd, &filename, &flag);
+#else
 	ksu_handle_stat(&dfd, &filename, &flag);
+#endif
 #endif
 	error = vfs_fstatat(dfd, filename, &stat, flag);
 	if (error)
@@ -630,7 +635,12 @@ SYSCALL_DEFINE4(fstatat64, int, dfd, const char __user *, filename,
 	int error;
 
 #ifdef CONFIG_KSU_MANUAL_HOOK
+#ifdef CONFIG_KSU_SUSFS
+	if (unlikely(!susfs_is_current_proc_no_su()))
+		ksu_handle_stat(&dfd, &filename, &flag);
+#else
 	ksu_handle_stat(&dfd, &filename, &flag);
+#endif
 #endif
 	error = vfs_fstatat(dfd, filename, &stat, flag);
 	if (error)
