@@ -163,7 +163,7 @@ static int ksu_patch_text_nosync(void *dst, void *src, size_t len, int flags)
 
     void *map = set_fixmap_offset(FIX_TEXT_POKE0, phy);
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 19, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 8, 0) || defined(KSU_COMPAT_HAS_COPY_TO_KERNEL_NOFAULT)
     ret = (int)copy_to_kernel_nofault(map, src, len);
 #else
     ret = (int)probe_kernel_write(map, src, len);

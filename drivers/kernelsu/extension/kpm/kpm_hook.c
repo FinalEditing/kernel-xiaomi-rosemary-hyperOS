@@ -42,11 +42,15 @@
 #define KPM_TRAMP_SLOTS_PAGE  (PAGE_SIZE / KPM_TRAMP_SLOT_SIZE)
 #define KPM_NOP_INSN          0xD503201FU
 
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 19, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 8, 0) || defined(KSU_COMPAT_HAS_COPY_FROM_KERNEL_NOFAULT)
 #define kpm_kernel_read(dst, src, sz)   copy_from_kernel_nofault((dst), (src), (sz))
-#define kpm_kernel_write(dst, src, sz)  copy_to_kernel_nofault((dst), (src), (sz))
 #else
 #define kpm_kernel_read(dst, src, sz)   probe_kernel_read((dst), (src), (sz))
+#endif
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(5, 8, 0) || defined(KSU_COMPAT_HAS_COPY_TO_KERNEL_NOFAULT)
+#define kpm_kernel_write(dst, src, sz)  copy_to_kernel_nofault((dst), (src), (sz))
+#else
 #define kpm_kernel_write(dst, src, sz)  probe_kernel_write((dst), (src), (sz))
 #endif
 

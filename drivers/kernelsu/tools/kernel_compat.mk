@@ -21,6 +21,16 @@ $(info -- $(REPO_NAME)/compat: strncpy found)
 ccflags-y += -DKSU_OPTIONAL_STRNCPY
 endif
 
+ifeq ($(shell grep -q "copy_from_kernel_nofault(" $(srctree)/include/linux/uaccess.h; echo $$?),0)
+$(info -- $(REPO_NAME)/compat: copy_from_kernel_nofault found)
+ccflags-y += -DKSU_COMPAT_HAS_COPY_FROM_KERNEL_NOFAULT
+endif
+
+ifeq ($(shell grep -q "copy_to_kernel_nofault(" $(srctree)/include/linux/uaccess.h; echo $$?),0)
+$(info -- $(REPO_NAME)/compat: copy_to_kernel_nofault found)
+ccflags-y += -DKSU_COMPAT_HAS_COPY_TO_KERNEL_NOFAULT
+endif
+
 ifeq ($(shell grep -q "ssize_t kernel_read" $(srctree)/fs/read_write.c; echo $$?),0)
 $(info -- $(REPO_NAME)/compat: kernel_read found)
 ccflags-y += -DKSU_OPTIONAL_KERNEL_READ
