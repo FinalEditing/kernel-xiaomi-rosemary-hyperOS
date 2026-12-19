@@ -22,7 +22,6 @@
 ; BEGIN HyperKernel/Rosemary SELinux Integration (managed)
 (allow vendor_init proc_touchpad (file (write open getattr)))
 (allow vendor_init proc_min_free_kbytes (file (write open getattr)))
-(allow vendor_init exported_system_prop (property_service (set)))
 (allow system_server priv_app (process (setsched)))
 (allow mtk_hal_sensors system_suspend_hwservice (hwservice_manager (find)))
 (allow system_server hal_mtdservice_hwservice (hwservice_manager (find)))

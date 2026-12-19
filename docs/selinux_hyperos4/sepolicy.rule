@@ -7,10 +7,14 @@
 #    (typeattributeset vbmeta_state_reader (domain))
 allow untrusted_app_all vbmeta_device_state_prop file { read getattr map open }
 
-# 2. vendor_init tuning nodes & HyperOS system property (active at t=0.0s before post-fs-data)
+# 2. vendor_init tuning nodes (active at t=0.0s before post-fs-data)
+# NOTE: Do NOT allow vendor_init -> exported_system_prop { set }!
+# /odm/etc/*.build.prop contains empty `ro.miui.product.home=`; allowing vendor_init
+# to set it locks the ro.* prop to "" and prevents init.miui.ext.rc from setting
+# ro.miui.product.home=com.miui.home (which disables MiuiHomeLauncherResOverlay.apk
+# and breaks LauncherProxyService / Recents / Home gesture).
 allow vendor_init proc_touchpad file { write open getattr }
 allow vendor_init proc_min_free_kbytes file { write open getattr }
-allow vendor_init exported_system_prop property_service { set }
 
 # 3. Scheduler priority tuning by system_server OomAdjuster for priv_app
 allow system_server priv_app process { setsched }

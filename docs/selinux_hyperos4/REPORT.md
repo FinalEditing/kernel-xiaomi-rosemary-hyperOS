@@ -10,7 +10,7 @@ Both custom KSU modules (`rosemary_vbmeta_prop` and `rosemary_selinux_integratio
 All rules and `vbmeta` properties now live natively inside the ROM:
 1. **`/system_ext/etc/selinux/system_ext_sepolicy.cil`** (validated with `/system/bin/secilc -m -M true -G -N -c 31` → `SECILC_OK=0`, mode `0644`, `root:root`, `u:object_r:system_file:s0`):
    - Changed line `21040`: `(typeattributeset vbmeta_state_reader (and domain (not untrusted_app_all)))` → `(typeattributeset vbmeta_state_reader (domain))` so apps natively read `ro.boot.vbmeta.device_state=locked`.
-   - Added `; BEGIN HyperKernel/Rosemary SELinux Integration (managed)` (`20` targeted `allow` rules — `0` new `neverallow` hits, `0` permissive domains, `0` wildcards, including `rmdir` for `hypsys_ssi_default aee_exp_data_file`).
+   - Added `; BEGIN HyperKernel/Rosemary SELinux Integration (managed)` (`19` targeted `allow` rules — `0` new `neverallow` hits, `0` permissive domains, `0` wildcards, including `rmdir` for `hypsys_ssi_default aee_exp_data_file`).
 2. **`/system/etc/init/hw/init.rc`** (inside existing `# BEGIN HyperMOS LOCK (managed)`, mode `0644`, `root:root`, `u:object_r:system_file:s0`):
    - Added via `tnm_helper -n` at `on post-fs`:
      - `ro.boot.vbmeta.avb_version 1.2`
@@ -45,7 +45,7 @@ All 10 returned `Service ...: not found` on the Android 12 MT6785 vendor:
 - `vendor.mediatek.hardware.gpuserv.IGpuService/default` (`1`)
 
 ## 4. Explicitly Excluded (Kept Enforcing for Security)
-- `vendor_init -> proc` (`vfs_cache_pressure`), `vendor_init -> default_prop`, `ipsec -> default_prop`, `vendor_init -> build_bootimage_prop`, `vendor_init -> vendor_userdir_file`.
+- `vendor_init -> proc` (`vfs_cache_pressure`), `vendor_init -> default_prop`, `vendor_init -> exported_system_prop` (CRITICAL: `/odm/etc/{maltose,rosemary,rosemaryp,secret,secretr}.build.prop` set empty `ro.miui.product.home=`; allowing `vendor_init` to set it locks the read-only prop to `""` before `init.miui.ext.rc` can set `com.miui.home`, disabling `MiuiHomeLauncherResOverlay.apk` and breaking `LauncherProxyService`/Recents/bottom gesture), `ipsec -> default_prop`, `vendor_init -> build_bootimage_prop`, `vendor_init -> vendor_userdir_file`.
 - `graphicsengine -> system_data_file`, `isolated_compute_app -> mqs_service`, `system_server -> binderfs_logs_transactions`, `system_app -> hal_*_default file read`.
 - `mediaprovider_app -> media_rw_data_file / sdcardfs lnk_file` (leftover symlinks under `/sdcard/MODS_BACKUP_ORIG/MiuiSystemUI/`).
 - All `untrusted_app*` / `isolated_app` / `app_zygote` probing denials (`dyntransition`, `proc_version`, `proc_kallsyms`, `proc_modules`, `selinuxfs`, `netlink_route_socket nlmsg_readpriv`, `netlink_selinux_socket`, `debugfs_trace_marker`, `build_attestation_prop`, `verity_status_prop`, `config_gz`, `shell_test_data_file`, `tmpfs`, `asec_apk_file`, `zygote_tmpfs execute`, `system_lib_file execmod`, `default_android_service`).
