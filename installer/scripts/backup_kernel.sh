@@ -57,12 +57,12 @@ get_node_size_bytes() {
   esac
 }
 
-get_free_bytes() {
+get_free_kb() {
   local d="$1" kb=""
   kb="$(df -Pk "$d" 2>/dev/null | awk 'NR==2 {print $4}')"
   case "$kb" in
     ''|*[!0-9]*) printf '0' ;;
-    *) printf '%s' $((kb * 1024)) ;;
+    *) printf '%s' "$kb" ;;
   esac
 }
 
@@ -137,11 +137,12 @@ for base in boot dtbo vbmeta vbmeta_system vbmeta_vendor; do
   TOTAL_BYTES=$((TOTAL_BYTES + sz))
 done
 
-# 4. Enforce free-space check with safety margin
-REQ_BYTES=$((TOTAL_BYTES + (TOTAL_BYTES * MARGIN_PCT / 100) + 1048576))
-FREE_BYTES="$(get_free_bytes "$DEST_DIR")"
-if [ "$FREE_BYTES" -lt "$REQ_BYTES" ]; then
-  die "Insufficient free space in $DEST_DIR (need ~$((REQ_BYTES / 1048576)) MB, have $((FREE_BYTES / 1048576)) MB)."
+# 4. Enforce free-space check in KB with safety margin (avoids 32-bit overflow in mksh)
+TOTAL_KB=$(((TOTAL_BYTES + 1023) / 1024))
+REQ_KB=$((TOTAL_KB + (TOTAL_KB * MARGIN_PCT / 100) + 1024))
+FREE_KB="$(get_free_kb "$DEST_DIR")"
+if [ "$FREE_KB" -lt "$REQ_KB" ]; then
+  die "Insufficient free space in $DEST_DIR (need ~$((REQ_KB / 1024)) MB, have $((FREE_KB / 1024)) MB)."
 fi
 
 # 5. Stage atomically into .tmp_<BACKUP_ID>

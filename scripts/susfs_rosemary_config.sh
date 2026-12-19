@@ -88,9 +88,9 @@ apply_sus_kstat() {
     [ -e /product/priv-app/MiuiCamera/MiuiCamera.apk ] && \
         "$KSUD" susfs add-sus-kstat-statically \
             /product/priv-app/MiuiCamera/MiuiCamera.apk \
-            1725 64772 1 179606971 \
+            1602 64772 1 179610974 \
             1230764400 0 1230764400 0 1230764400 0 \
-            350800 4096 >/dev/null 2>&1 && \
+            350816 4096 >/dev/null 2>&1 && \
         log_msg "sus_kstat applied for MiuiCamera.apk"
 }
 
