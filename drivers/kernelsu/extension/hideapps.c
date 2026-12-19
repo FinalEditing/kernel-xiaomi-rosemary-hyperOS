@@ -550,7 +550,7 @@ bool ksu_hideapps_is_target_task_hidden_for_current(struct task_struct *task)
     bool zygisk_mon;
     char tcomm[TASK_COMM_LEN];
 
-    if (!task)
+    if (!task || same_thread_group(task, current))
         return false;
 
     rcu_read_lock();
@@ -566,6 +566,86 @@ bool ksu_hideapps_is_target_task_hidden_for_current(struct task_struct *task)
     if (ksu_hideapps_is_current_hidden(KSU_HIDEAPP_FLAG_COMPANION_CLOAK) &&
         ksu_hideapps_is_cloak_uid(uid))
         return true;
+    return false;
+}
+
+static const char *const ksu_hideapps_vma_patterns[] = {
+    "/data/adb/",
+    "kazezygisk",
+    "nyazygisk",
+    "jit-zygisk",
+    "libzygisk",
+    "zygisk",
+    "lsposed",
+    "lspd",
+    "libriru",
+    "riru",
+    "kazesu",
+    "kernelsu",
+    "magisk",
+    "shamiko",
+    "frida",
+    "edxposed",
+    "xposed",
+    "trickystore",
+    "kaorios",
+    "libkaoripif",
+    "nomount",
+    "susfs",
+};
+
+static bool ksu_hideapps_strcasestr(const char *haystack, const char *needle)
+{
+    size_t nlen;
+
+    if (!haystack || !needle)
+        return false;
+    nlen = strlen(needle);
+    if (!nlen)
+        return true;
+
+    for (; *haystack; haystack++) {
+        if (tolower((unsigned char)*haystack) == tolower((unsigned char)*needle) &&
+            !strncasecmp(haystack, needle, nlen))
+            return true;
+    }
+    return false;
+}
+
+noinline bool ksu_hideapps_is_vma_file_hidden(struct file *file)
+{
+    struct inode *inode;
+    char buf[512];
+    char *p;
+    size_t i;
+
+    if (!file || !file->f_path.dentry)
+        return false;
+    if (!ksu_hideapps_is_current_hidden(KSU_HIDEAPP_FLAG_MAPS_SANITIZE))
+        return false;
+
+    inode = file_inode(file);
+    if (inode && inode->i_mapping) {
+        if (test_bit(AS_FLAGS_KSU_HIDEAPP_PATH, &inode->i_mapping->flags))
+            return true;
+        if (test_bit(AS_FLAGS_KSU_HIDEAPP_CLOAK_PATH, &inode->i_mapping->flags) &&
+            ksu_hideapps_is_current_hidden(KSU_HIDEAPP_FLAG_COMPANION_CLOAK))
+            return true;
+        if (test_bit(AS_FLAGS_KSU_HIDEAPP_CUSTOM_PATH, &inode->i_mapping->flags) &&
+            ksu_hideapps_is_current_hidden(KSU_HIDEAPP_FLAG_CUSTOM_VFS_PATHS))
+            return true;
+    }
+
+    p = d_path(&file->f_path, buf, sizeof(buf));
+    if (IS_ERR(p))
+        p = dentry_path_raw(file->f_path.dentry, buf, sizeof(buf));
+    if (!IS_ERR(p)) {
+        for (i = 0; i < ARRAY_SIZE(ksu_hideapps_vma_patterns); i++) {
+            if (ksu_hideapps_strcasestr(p, ksu_hideapps_vma_patterns[i]))
+                return true;
+        }
+    }
+
     return false;
 }
 

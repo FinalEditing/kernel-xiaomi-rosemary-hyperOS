@@ -27,5 +27,9 @@ HyperKernel Rosemary (4.19.325) — Changelog
   + Vendored KazeSU (35076) pinned to Rosemary Manager signature
   + SUSFS v2.4.0 with runtime verification & PRIORITY_UID_FILTER
   + Hideapps SU ABI v3 & True Stock SELinux Hide
+    + Fixed /proc/self hiding when hidden UID retains KSU domain
+    + Unified & expanded maps/smaps/pagemap filtering (22 CI patterns,
+      full d_path() resolution) and added /proc/<pid>/map_files filtering
+    + Post-boot SUSFS enforcement in 90_susfs_rosemary.sh
   + NoMount, Stealth, Disable-Safemode, Manual-SU
   + Native ARM64 KPM Runtime ported to Linux 4.19.325

@@ -358,65 +358,6 @@ extern struct srcu_struct susfs_srcu_open_redirect;
 extern int susfs_open_redirect_spoof_show_map_vma_srcu(struct inode *inode, unsigned long *out_ino, dev_t *out_dev, char **out_spoofed_name);
 #endif // #ifdef CONFIG_KSU_SUSFS_OPEN_REDIRECT
 
-#ifdef CONFIG_KSU
-#ifndef AS_FLAGS_KSU_HIDEAPP_PATH
-#define AS_FLAGS_KSU_HIDEAPP_PATH 40
-#endif
-#ifndef AS_FLAGS_KSU_HIDEAPP_CUSTOM_PATH
-#define AS_FLAGS_KSU_HIDEAPP_CUSTOM_PATH 41
-#endif
-#ifndef AS_FLAGS_KSU_HIDEAPP_CLOAK_PATH
-#define AS_FLAGS_KSU_HIDEAPP_CLOAK_PATH 42
-#endif
-
-static noinline bool ksu_hideapp_match_vma_file(struct file *file)
-{
-	struct inode *inode;
-	char buf[192];
-	char *p;
-
-	if (!file)
-		return false;
-
-	inode = file_inode(file);
-	if (inode && inode->i_mapping) {
-		if (test_bit(AS_FLAGS_KSU_HIDEAPP_PATH, &inode->i_mapping->flags))
-			return true;
-		if (test_bit(AS_FLAGS_KSU_HIDEAPP_CLOAK_PATH, &inode->i_mapping->flags) &&
-		    ksu_hideapps_is_current_hidden(KSU_HIDEAPP_FLAG_COMPANION_CLOAK))
-			return true;
-		if (test_bit(AS_FLAGS_KSU_HIDEAPP_CUSTOM_PATH, &inode->i_mapping->flags) &&
-		    ksu_hideapps_is_current_hidden(KSU_HIDEAPP_FLAG_CUSTOM_VFS_PATHS))
-			return true;
-	}
-
-	p = dentry_path_raw(file->f_path.dentry, buf, sizeof(buf));
-	if (!IS_ERR(p)) {
-		if (strstr(p, "/data/adb/") || strstr(p, "kazezygisk") ||
-		    strstr(p, "nyazygisk") || strstr(p, "jit-zygisk") ||
-		    strstr(p, "libzygisk") || strstr(p, "lsposed") ||
-		    strstr(p, "libriru") || strstr(p, "kazesu"))
-			return true;
-	}
-
-	return false;
-}
-
-static inline bool ksu_hideapp_is_file_vma_hidden(struct file *file)
-{
-	if (!file)
-		return false;
-	if (!ksu_hideapps_is_current_hidden(KSU_HIDEAPP_FLAG_MAPS_SANITIZE))
-		return false;
-	return ksu_hideapp_match_vma_file(file);
-}
-#else
-static inline bool ksu_hideapp_is_file_vma_hidden(struct file *file)
-{
-	return false;
-}
-#endif
-
 static void
 show_map_vma(struct seq_file *m, struct vm_area_struct *vma)
 {
@@ -455,7 +396,7 @@ show_map_vma(struct seq_file *m, struct vm_area_struct *vma)
 		if (SUSFS_IS_INODE_SUS_MAP(inode))
 			return;
 #endif // #ifdef CONFIG_KSU_SUSFS_SUS_MAP
-		if (ksu_hideapp_is_file_vma_hidden(file))
+		if (ksu_hideapps_is_vma_file_hidden(file))
 			return;
 		dev = inode->i_sb->s_dev;
 		ino = inode->i_ino;
@@ -887,7 +828,7 @@ static void smap_gather_stats(struct vm_area_struct *vma,
 	if (vma->vm_file && SUSFS_IS_INODE_SUS_MAP(file_inode(vma->vm_file)))
 		return;
 #endif // #ifdef CONFIG_KSU_SUSFS_SUS_MAP
-	if (ksu_hideapp_is_file_vma_hidden(vma->vm_file))
+	if (ksu_hideapps_is_vma_file_hidden(vma->vm_file))
 		return;
 
 #ifdef CONFIG_SHMEM
@@ -956,7 +897,7 @@ static int show_smap(struct seq_file *m, void *v)
 	if (vma->vm_file && SUSFS_IS_INODE_SUS_MAP(file_inode(vma->vm_file)))
 		return 0;
 #endif // #ifdef CONFIG_KSU_SUSFS_SUS_MAP
-	if (ksu_hideapp_is_file_vma_hidden(vma->vm_file))
+	if (ksu_hideapps_is_vma_file_hidden(vma->vm_file))
 		return 0;
 
 	memset(&mss, 0, sizeof(mss));
@@ -1791,7 +1732,7 @@ static ssize_t pagemap_read(struct file *file, char __user *buf,
 		if (vma && vma->vm_file && SUSFS_IS_INODE_SUS_MAP(file_inode(vma->vm_file)))
 			goto ksu_skip_pagemap;
 #endif // #ifdef CONFIG_KSU_SUSFS_SUS_MAP
-		if (vma && ksu_hideapp_is_file_vma_hidden(vma->vm_file))
+		if (vma && ksu_hideapps_is_vma_file_hidden(vma->vm_file))
 			goto ksu_skip_pagemap;
 #endif
 		ret = walk_page_range(start_vaddr, end, &pagemap_walk);

@@ -96,6 +96,9 @@
 #include <linux/posix-timers.h>
 #include <linux/cpufreq_times.h>
 #include <linux/ksu_hideapps.h>
+#ifdef CONFIG_KSU_SUSFS_SUS_MAP
+#include <linux/susfs_def.h>
+#endif
 #include <trace/events/oom.h>
 #include "internal.h"
 #include "fd.h"
@@ -2108,6 +2111,17 @@ proc_map_files_instantiate(struct dentry *dentry,
 	return d_splice_alias(inode, dentry);
 }
 
+static inline bool proc_map_file_is_hidden(struct file *file)
+{
+	if (!file)
+		return false;
+#ifdef CONFIG_KSU_SUSFS_SUS_MAP
+	if (SUSFS_IS_INODE_SUS_MAP(file_inode(file)))
+		return true;
+#endif
+	return ksu_hideapps_is_vma_file_hidden(file);
+}
+
 static struct dentry *proc_map_files_lookup(struct inode *dir,
 		struct dentry *dentry, unsigned int flags)
 {
@@ -2143,7 +2157,7 @@ static struct dentry *proc_map_files_lookup(struct inode *dir,
 	if (!vma)
 		goto out_no_vma;
 
-	if (vma->vm_file)
+	if (vma->vm_file && !proc_map_file_is_hidden(vma->vm_file))
 		result = proc_map_files_instantiate(dentry, task,
 				(void *)(unsigned long)vma->vm_file->f_mode);
 
@@ -2211,7 +2225,9 @@ proc_map_files_readdir(struct file *file, struct dir_context *ctx)
 	 */
 
 	for (vma = mm->mmap, pos = 2; vma; vma = vma->vm_next) {
-		if (vma->vm_file && ++pos > ctx->pos)
+		if (!vma->vm_file || proc_map_file_is_hidden(vma->vm_file))
+			continue;
+		if (++pos > ctx->pos)
 			nr_files++;
 	}
 
@@ -2229,10 +2245,12 @@ proc_map_files_readdir(struct file *file, struct dir_context *ctx)
 		}
 		for (i = 0, vma = mm->mmap, pos = 2; vma;
 				vma = vma->vm_next) {
-			if (!vma->vm_file)
+			if (!vma->vm_file || proc_map_file_is_hidden(vma->vm_file))
 				continue;
 			if (++pos <= ctx->pos)
 				continue;
+			if (i >= nr_files)
+				break;
 
 			info.start = vma->vm_start;
 			info.end = vma->vm_end;
@@ -2240,6 +2258,7 @@ proc_map_files_readdir(struct file *file, struct dir_context *ctx)
 			if (flex_array_put(fa, i++, &info, GFP_KERNEL))
 				BUG();
 		}
+		nr_files = i;
 	}
 	mmap_read_unlock(mm);
 	mmput(mm);

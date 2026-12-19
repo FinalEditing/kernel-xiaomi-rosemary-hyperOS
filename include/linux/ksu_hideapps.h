@@ -6,6 +6,7 @@
 #include <linux/uidgid.h>
 
 struct dentry;
+struct file;
 struct inode;
 struct page;
 struct qstr;
@@ -34,6 +35,7 @@ bool ksu_hideapps_is_manager_uid(uid_t uid);
 bool ksu_hideapps_is_manager_or_ksu_task(struct task_struct *task);
 bool ksu_hideapps_is_target_uid_hidden_for_current(uid_t uid);
 bool ksu_hideapps_is_target_task_hidden_for_current(struct task_struct *task);
+bool ksu_hideapps_is_vma_file_hidden(struct file *file);
 void ksu_hideapps_sanitize_uts(char *release, size_t rlen, char *version, size_t vlen);
 void ksu_hideapps_refresh_vfs_marks(void);
 bool ksu_hideapps_should_hide_fuse_name(struct dentry *parent, const struct qstr *name);
@@ -76,6 +78,11 @@ static inline bool ksu_hideapps_is_target_uid_hidden_for_current(uid_t uid)
 }
 
 static inline bool ksu_hideapps_is_target_task_hidden_for_current(struct task_struct *task)
+{
+	return false;
+}
+
+static inline bool ksu_hideapps_is_vma_file_hidden(struct file *file)
 {
 	return false;
 }
