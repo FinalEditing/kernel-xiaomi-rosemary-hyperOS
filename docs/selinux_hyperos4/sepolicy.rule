@@ -1,0 +1,38 @@
+# SELinux Integration Rules Applied Directly to ROM
+# Target: /system_ext/etc/selinux/system_ext_sepolicy.cil (validated with /system/bin/secilc)
+# Backups: selinux_audit/orig_backup/ (server) & /data/media/0/HyperKernel_Backups/rom_selinux_orig/ (phone)
+# Zero KSU SELinux/vbmeta modules needed; zero permissive domains; zero wildcards.
+
+# 1. vbmeta_device_state_prop reader (modified in place at line 21040):
+#    (typeattributeset vbmeta_state_reader (domain))
+allow untrusted_app_all vbmeta_device_state_prop file { read getattr map open }
+
+# 2. vendor_init tuning nodes & HyperOS system property (active at t=0.0s before post-fs-data)
+allow vendor_init proc_touchpad file { write open getattr }
+allow vendor_init proc_min_free_kbytes file { write open getattr }
+allow vendor_init exported_system_prop property_service { set }
+
+# 3. Scheduler priority tuning by system_server OomAdjuster for priv_app
+allow system_server priv_app process { setsched }
+
+# 4. Xiaomi & MediaTek HAL / hwservice / binder integration
+allow mtk_hal_sensors system_suspend_hwservice hwservice_manager { find }
+allow system_server hal_mtdservice_hwservice hwservice_manager { find }
+allow system_server hal_mtdservice_default binder { call }
+allow platform_app_36 whetstone_service service_manager { find }
+allow hal_mtdservice_default system_file file { read open getattr }
+
+# 5. MediaTek NVRAM proximity calibration & IMS/VoLTE/VoWiFi daemons
+allow nvram_daemon persist_data_file dir { write add_name }
+allow nvram_daemon persist_data_file file { create }
+allow xcap system_file file { read open getattr }
+allow ipsec_mon ipsec_mon netlink_route_socket { nlmsg_readpriv }
+
+# 6. HyperOS/MIUI boot, BootLogDumper, SoC detection, keypad, and mi_ext mount ioctl
+allow bootanim mcd_data_file file { read open getattr }
+allow hypsys_ssi_default proc_bootprof file { read open getattr }
+allow hypsys_ssi_default aee_exp_data_file dir { remove_name rmdir }
+allow hypsys_ssi_default aee_exp_data_file file { setattr unlink }
+allow joyose_app sysfs_soc dir { search }
+allow system_app sysfs_keypad_file dir { search }
+allow init system_file dir { ioctl }

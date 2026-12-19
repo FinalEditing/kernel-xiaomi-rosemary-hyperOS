@@ -1,0 +1,6 @@
+# Target file: /system/etc/init/hw/init.rc
+# Add inside existing "# BEGIN HyperMOS LOCK (managed)" / "on post-fs" block:
+    exec u:r:init:s0 root root -- /system_ext/xbin/tnm_helper -n ro.boot.vbmeta.avb_version 1.2
+    exec u:r:init:s0 root root -- /system_ext/xbin/tnm_helper -n ro.boot.vbmeta.hash_alg sha256
+    exec u:r:init:s0 root root -- /system_ext/xbin/tnm_helper -n ro.boot.vbmeta.invalidate_on_error yes
+    exec u:r:init:s0 root root -- /system_ext/xbin/tnm_helper -n ro.boot.vbmeta.size 19968

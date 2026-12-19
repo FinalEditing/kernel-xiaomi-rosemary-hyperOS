@@ -1,0 +1,43 @@
+; HyperOS 4 (Android 17 / API 37) + MT6785 Vendor (31.0)
+; Target file: /system_ext/etc/selinux/system_ext_sepolicy.cil
+; Validate before deploying with:
+;   /system/bin/secilc -m -M true -G -N -c 31 \
+;     /system/etc/selinux/plat_sepolicy.cil \
+;     /system/etc/selinux/mapping/31.0.cil \
+;     /system/etc/selinux/mapping/31.0.compat.cil \
+;     <patched_system_ext_sepolicy.cil> \
+;     /system_ext/etc/selinux/mapping/31.0.cil \
+;     /system_ext/etc/selinux/mapping/31.0.compat.cil \
+;     /product/etc/selinux/product_sepolicy.cil \
+;     /product/etc/selinux/mapping/31.0.cil \
+;     /vendor/etc/selinux/plat_pub_versioned.cil \
+;     /vendor/etc/selinux/vendor_sepolicy.cil \
+;     -o /data/local/tmp/test_policy.31 -f /dev/null
+
+; 1) Replace in ; BEGIN HyperMOS VBMETA_SELINUX (managed):
+;    OLD: (typeattributeset vbmeta_state_reader (and domain (not untrusted_app_all)))
+;    NEW: (typeattributeset vbmeta_state_reader (domain))
+
+; 2) Append at end of /system_ext/etc/selinux/system_ext_sepolicy.cil:
+; BEGIN HyperKernel/Rosemary SELinux Integration (managed)
+(allow vendor_init proc_touchpad (file (write open getattr)))
+(allow vendor_init proc_min_free_kbytes (file (write open getattr)))
+(allow vendor_init exported_system_prop (property_service (set)))
+(allow system_server priv_app (process (setsched)))
+(allow mtk_hal_sensors system_suspend_hwservice (hwservice_manager (find)))
+(allow system_server hal_mtdservice_hwservice (hwservice_manager (find)))
+(allow system_server hal_mtdservice_default (binder (call)))
+(allow platform_app_36 whetstone_service (service_manager (find)))
+(allow hal_mtdservice_default system_file (file (read open getattr)))
+(allow nvram_daemon persist_data_file (dir (write add_name)))
+(allow nvram_daemon persist_data_file (file (create)))
+(allow xcap system_file (file (read open getattr)))
+(allow ipsec_mon ipsec_mon (netlink_route_socket (nlmsg_readpriv)))
+(allow bootanim mcd_data_file (file (read open getattr)))
+(allow hypsys_ssi_default proc_bootprof (file (read open getattr)))
+(allow hypsys_ssi_default aee_exp_data_file (dir (remove_name rmdir)))
+(allow hypsys_ssi_default aee_exp_data_file (file (setattr unlink)))
+(allow joyose_app sysfs_soc (dir (search)))
+(allow system_app sysfs_keypad_file (dir (search)))
+(allow init system_file (dir (ioctl)))
+; END HyperKernel/Rosemary SELinux Integration (managed)
