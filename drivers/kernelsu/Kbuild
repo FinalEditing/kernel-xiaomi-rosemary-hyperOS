@@ -282,10 +282,10 @@ git_commit_count = $(if $(KSU_HAS_OWN_GIT),$(shell cd $(KSU_SRC) && { $(GIT_BIN)
 git_latest_tag   = $(if $(KSU_HAS_OWN_GIT),$(shell cd $(KSU_SRC) && $(GIT_BIN) describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null | sed 's/^v//'))
 
 # Vendored KazeSU build: avoid network fetches or mutating the parent kernel's .git.
-# Pinned to FinalEditing/KazeSU commit 8a8635ad (4089 commits -> 35085) so kernel
+# Pinned to FinalEditing/KazeSU commit dc94d0c5 (4090 commits -> 35086) so kernel
 # stays aligned with FinalEditing/KazeSU main (30000 + count + 996).
-KSU_VERSION_PIN  := 35085
-KSU_VERSION_TAG  := v1.0.2-8a8635ad@rosemary
+KSU_VERSION_PIN  := 35086
+KSU_VERSION_TAG  := v1.0.2-dc94d0c5@rosemary
 LOCAL_COUNT      := $(git_commit_count)
 VERSION_TAG      := $(git_latest_tag)
 ifeq ($(VERSION_TAG),)
@@ -307,8 +307,8 @@ endif
 # Rosemary KazeSU manager signing certificate (`CN=Rosemary KazeSU`).
 # Pin both size and SHA-256 here so direct kernel builds stay in lockstep
 # with the Rosemary-signed manager APK; override via make/env if needed.
-KSU_EXPECTED_SIZE ?= 0x352
-KSU_EXPECTED_HASH ?= 6d56bcdb2b3a94f174b8c1f0a9ef336e5e238edf95b706af40ed1dd0dc5511cf
+KSU_EXPECTED_SIZE ?= 0x2dd
+KSU_EXPECTED_HASH ?= a71d11f568a6e4178a93c9e7d9d235c30bc10fe346623121f815f1730deb28ad
 
 $(info -- KernelSU Manager package name: $(KSU_PACKAGE_NAME))
 $(info -- KernelSU Manager signature size: $(KSU_EXPECTED_SIZE))
