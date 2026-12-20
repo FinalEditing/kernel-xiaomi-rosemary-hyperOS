@@ -22,7 +22,19 @@
     { "key": "battery_warn", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" battery_warn", "default": "0" },
     { "key": "kernel_release", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" kernel_release", "default": "unknown" },
     { "key": "android_ver", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" android_ver", "default": "unknown" },
+    { "key": "android_sdk", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" android_sdk", "default": "0" },
     { "key": "rom_info", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" rom_info", "default": "unknown" },
+    { "key": "rom_type", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" rom_type", "default": "unknown" },
+    { "key": "rom_label", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" rom_label", "default": "Unknown ROM" },
+    { "key": "dynamic_parts", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" dynamic_parts", "default": "0" },
+    { "key": "fs_summary", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" fs_summary", "default": "unknown" },
+    { "key": "erofs_incompat_hex", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" erofs_incompat_hex", "default": "0x0" },
+    { "key": "erofs_compr_hex", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" erofs_compr_hex", "default": "0x0" },
+    { "key": "erofs_compat_ok", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" erofs_compat_ok", "default": "1" },
+    { "key": "squashfs_detected", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" squashfs_detected", "default": "0" },
+    { "key": "compat_status", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" compat_status", "default": "WARN" },
+    { "key": "compat_summary", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" compat_summary", "default": "Compatibility check pending" },
+    { "key": "compat_warnings", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" compat_warnings", "default": "none" },
     { "key": "variant", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" variant", "default": "KazeSU" },
     { "key": "edition_summary", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" edition_summary", "default": "KazeSU 35088, SUSFS v2.4.0, Hideapps SU ABI v3.1, NoMount & Native ARM64 KPM" },
     { "key": "has_payload", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" has_payload", "default": "0" },
@@ -55,6 +67,8 @@
     "mode": "backup_flash",
     "backup_choice": "slot1",
     "allow_slot_mismatch": "0",
+    "rom_target": "auto",
+    "allow_compat_override": "0",
     "hp_profile": "balanced",
     "hp_governor": "auto",
     "hp_install_hook": "1",
@@ -81,7 +95,7 @@
       "title": "{{wizard_title}} {{wizard_version}}",
       "subtitle": "By {{wizard_author}}  •  {{variant}} Edition  •  {{boot_mode_label}}",
       "icon": "@welcome",
-      "text": "<b>Welcome to {{wizard_title}}</b>\nMaintained by <b>{{wizard_author}}</b> (github.com/FinalEditing)\n\n<b>Device Status</b>\n  • Codename: <b>{{device_codename}}</b>   |   Active Slot: <b>{{active_slot}}</b>\n  • Current Kernel: <b>{{kernel_release}}</b>\n  • Battery: <b>{{battery_pct}}%</b>   |   Android: <b>{{android_ver}}</b>\n  • Backup Storage: <b>{{backup_target_dir}}</b> ({{backup_free_mb}} MB free)\n  • Saved Backups Found: <b>{{backup_count}}</b> (latest: {{latest_backup_id}})\n\n<b>Highlights & Changelog</b>\n  • Linux <b>4.19.325</b> for Xiaomi Redmi Note 10S (MT6785T / Helio G95)\n  • <b>hyper_profiles</b>: 8 tuned CPU/PPM, governor, cpuset, uclamp, GED, DVFSRC & VM profiles\n  • <b>{{variant}} Edition</b>: {{edition_summary}}\n  • <b>Safe Backup & Restore</b>: Backs up boot/dtbo/vbmeta with SHA-256 before flashing; re-open this ZIP to restore anytime\n\n<i>Tap Next to view the full changelog and license agreement.</i>",
+      "text": "<b>Welcome to {{wizard_title}}</b>\nMaintained by <b>{{wizard_author}}</b> (github.com/FinalEditing)\n\n<b>Device & ROM Compatibility</b>\n  • Codename: <b>{{device_codename}}</b>   |   Active Slot: <b>{{active_slot}}</b>\n  • Installed ROM: <b>{{rom_label}}</b> (Android {{android_ver}} / SDK {{android_sdk}})\n  • Filesystems: <b>{{fs_summary}}</b>\n  • EROFS Flags: <b>incompat={{erofs_incompat_hex}} / compr={{erofs_compr_hex}}</b>\n  • Compatibility: <b>{{compat_status}}</b> — {{compat_summary}}\n  • Current Kernel: <b>{{kernel_release}}</b>   |   Battery: <b>{{battery_pct}}%</b>\n  • Backup Storage: <b>{{backup_target_dir}}</b> ({{backup_free_mb}} MB free)\n  • Saved Backups Found: <b>{{backup_count}}</b> (latest: {{latest_backup_id}})\n\n<b>Highlights & Changelog</b>\n  • Linux <b>4.19.325</b> for Xiaomi Redmi Note 10S (MT6785T / Helio G95)\n  • Unified <b>HyperOS + AOSP</b> support with EROFS (LZ4/big_pcluster), EXT4 & F2FS compression\n  • <b>hyper_profiles</b>: 8 tuned CPU/PPM, governor, cpuset, uclamp, GED, DVFSRC & VM profiles\n  • <b>{{variant}} Edition</b>: {{edition_summary}}\n  • <b>Safe Backup & Restore</b>: Backs up boot/dtbo/vbmeta with SHA-256 before flashing; re-open this ZIP to restore anytime\n\n<i>Tap Next to view the full changelog and license agreement.</i>",
       "next_label": "Next"
     },
 
@@ -208,7 +222,71 @@
       ]
     },
 
-    // Step 4a: hyper_profiles Default Profile Picker (Flash modes only)
+    // Compatibility hard-block and warning banners
+    {
+      "id": "compat_block_banner",
+      "type": "alert",
+      "title": "ROM / EROFS Incompatibility Detected",
+      "subtitle": "{{compat_summary}}. Flashing will be safely blocked to prevent a bootloop.",
+      "icon": "@alert",
+      "visible_if": "compat_status == INCOMPATIBLE"
+    },
+    {
+      "id": "compat_warn_banner",
+      "type": "alert",
+      "title": "Compatibility Warning",
+      "subtitle": "{{compat_warnings}}. Review carefully before flashing.",
+      "icon": "@alert",
+      "visible_if": "compat_status == WARN"
+    },
+
+    // Step 4a: ROM Type Target (HyperOS vs AOSP)
+    {
+      "id": "rom_target_pick",
+      "type": "selectbox",
+      "title": "Installed ROM Type",
+      "subtitle": "Detected: {{rom_label}} | Filesystems: {{fs_summary}} ({{compat_status}}).",
+      "icon": "@customize",
+      "key": "rom_target",
+      "prop": "rom_target.prop",
+      "visible_if": "mode != restore",
+      "items": [
+        {
+          "id": "auto",
+          "title": "Auto-Detect Installed ROM (Recommended)",
+          "desc": "Uses detected ROM ({{rom_label}}) to configure safe post-boot defaults",
+          "default": true
+        },
+        {
+          "id": "hyperos",
+          "title": "HyperOS / MIUI",
+          "desc": "HyperOS/MIUI-safe tuning compatible with mi_thermald & Xiaomi services"
+        },
+        {
+          "id": "aosp",
+          "title": "AOSP / LineageOS / Custom ROM",
+          "desc": "Clean AOSP-safe tuning compatible with standard PowerHAL (no MIUI assumptions)"
+        }
+      ]
+    },
+    {
+      "id": "rom_mismatch_hyperos",
+      "type": "alert",
+      "title": "ROM Selection Mismatch",
+      "subtitle": "You selected HyperOS / MIUI, but the probe detected {{rom_label}}. Consider switching to Auto-Detect or AOSP.",
+      "icon": "@alert",
+      "visible_if": "mode != restore && rom_target == hyperos && rom_type == aosp"
+    },
+    {
+      "id": "rom_mismatch_aosp",
+      "type": "alert",
+      "title": "ROM Selection Mismatch",
+      "subtitle": "You selected AOSP, but the probe detected {{rom_label}}. Consider switching to Auto-Detect or HyperOS / MIUI.",
+      "icon": "@alert",
+      "visible_if": "mode != restore && rom_target == aosp && rom_type == hyperos"
+    },
+
+    // Step 4b: hyper_profiles Default Profile Picker (Flash modes only)
     {
       "id": "hp_profile",
       "type": "selectbox",
@@ -289,6 +367,7 @@
       "icon": "@info",
       "keys": [
         "mode",
+        "rom_target",
         "backup_choice",
         "allow_slot_mismatch",
         "hp_profile",

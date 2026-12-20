@@ -90,6 +90,8 @@ export ANI_META_DIR="$WORK_DIR/meta"
 MODE="${MODE:-backup_flash}"
 BACKUP_CHOICE="${BACKUP_CHOICE:-slot1}"
 ALLOW_SLOT_MISMATCH="${ALLOW_SLOT_MISMATCH:-0}"
+ROM_TARGET="${ROM_TARGET:-auto}"
+ALLOW_COMPAT_OVERRIDE="${ALLOW_COMPAT_OVERRIDE:-0}"
 HP_PROFILE="${HP_PROFILE:-balanced}"
 HP_GOVERNOR="${HP_GOVERNOR:-auto}"
 HP_INSTALL_HOOK="${HP_INSTALL_HOOK:-1}"
@@ -105,15 +107,53 @@ DEV_OK="$(sh "$WORK_DIR/scripts/probe_env.sh" device_supported | tr -d '\r\n')"
 SLOT="$(sh "$WORK_DIR/scripts/probe_env.sh" slot | tr -d '\r\n')"
 BATT="$(sh "$WORK_DIR/scripts/probe_env.sh" battery_pct | tr -d '\r\n')"
 VARIANT="$(sh "$WORK_DIR/scripts/probe_env.sh" variant | tr -d '\r\n')"
+ROM_TYPE="$(sh "$WORK_DIR/scripts/probe_env.sh" rom_type | tr -d '\r\n')"
+ROM_LABEL="$(sh "$WORK_DIR/scripts/probe_env.sh" rom_label | tr -d '\r\n')"
+ANDROID_VER="$(sh "$WORK_DIR/scripts/probe_env.sh" android_ver | tr -d '\r\n')"
+ANDROID_SDK="$(sh "$WORK_DIR/scripts/probe_env.sh" android_sdk | tr -d '\r\n')"
+DYN_PARTS="$(sh "$WORK_DIR/scripts/probe_env.sh" dynamic_parts | tr -d '\r\n')"
+FS_SUMMARY="$(sh "$WORK_DIR/scripts/probe_env.sh" fs_summary "$ROM_TARGET" | tr -d '\r\n')"
+EROFS_INCOMPAT="$(sh "$WORK_DIR/scripts/probe_env.sh" erofs_incompat_hex "$ROM_TARGET" | tr -d '\r\n')"
+EROFS_COMPR="$(sh "$WORK_DIR/scripts/probe_env.sh" erofs_compr_hex "$ROM_TARGET" | tr -d '\r\n')"
+EROFS_OK="$(sh "$WORK_DIR/scripts/probe_env.sh" erofs_compat_ok "$ROM_TARGET" | tr -d '\r\n')"
+SQUASHFS_DET="$(sh "$WORK_DIR/scripts/probe_env.sh" squashfs_detected "$ROM_TARGET" | tr -d '\r\n')"
+COMPAT_STATUS="$(sh "$WORK_DIR/scripts/probe_env.sh" compat_status "$ROM_TARGET" | tr -d '\r\n')"
+COMPAT_SUMMARY="$(sh "$WORK_DIR/scripts/probe_env.sh" compat_summary "$ROM_TARGET" | tr -d '\r\n')"
+COMPAT_WARNINGS="$(sh "$WORK_DIR/scripts/probe_env.sh" compat_warnings "$ROM_TARGET" | tr -d '\r\n')"
+ROM_MISMATCH="$(sh "$WORK_DIR/scripts/probe_env.sh" rom_mismatch "$ROM_TARGET" | tr -d '\r\n')"
+EFFECTIVE_ROM_TARGET="$(sh "$WORK_DIR/scripts/probe_env.sh" effective_rom_target "$ROM_TARGET" | tr -d '\r\n')"
 
 log_both "  Device : $DEV (supported=$DEV_OK)"
-log_both "  Slot   : $SLOT"
+log_both "  Slot   : $SLOT (dynamic_partitions=$DYN_PARTS)"
 log_both "  Battery: ${BATT}%"
+log_both "  ROM    : $ROM_LABEL [$ROM_TYPE] (Android $ANDROID_VER / SDK $ANDROID_SDK)"
+log_both "  Target : $ROM_TARGET -> effective=$EFFECTIVE_ROM_TARGET"
+log_both "  FS     : $FS_SUMMARY (erofs_incompat=$EROFS_INCOMPAT, erofs_compr=$EROFS_COMPR)"
+log_both "  Compat : $COMPAT_STATUS — $COMPAT_SUMMARY"
 log_both "  Edition: $VARIANT"
 log_both "  Mode   : $MODE"
 
 if [ "$DEV_OK" != "1" ]; then
   abort_clean "Unsupported device '$DEV'. Expected rosemary, rosemary_p, maltose, or secret."
+fi
+
+if [ "$MODE" != "restore" ]; then
+  if [ "$EROFS_OK" != "1" ]; then
+    abort_clean "Incompatible EROFS filesystem detected ($COMPAT_SUMMARY). Flashing blocked to prevent bootloop."
+  fi
+  if [ "$SQUASHFS_DET" = "1" ]; then
+    # Check kernel capability flag for SquashFS
+    HAS_SQ=0
+    [ -r "$WORK_DIR/meta/kernel_caps.env" ] && HAS_SQ="$(sed -n 's/^HAS_SQUASHFS=//p' "$WORK_DIR/meta/kernel_caps.env" | head -n1 | tr -d '\r')"
+    if [ "$HAS_SQ" != "1" ]; then
+      abort_clean "SquashFS system partition detected, but kernel lacks CONFIG_SQUASHFS. Flashing blocked to prevent bootloop."
+    fi
+  fi
+  if [ "$ROM_MISMATCH" = "1" ]; then
+    log_both "  ! WARNING: ROM selection mismatch ($COMPAT_WARNINGS)"
+  elif [ "$COMPAT_STATUS" = "WARN" ]; then
+    log_both "  ! WARNING: $COMPAT_WARNINGS"
+  fi
 fi
 
 case "$BATT" in
@@ -224,7 +264,7 @@ set_phase 3 "Applying hyper_profiles configuration..."
 set_progress 0.85
 
 if [ "$HP_INSTALL_HOOK" = "1" ]; then
-  sh "$WORK_DIR/scripts/apply_profile_hook.sh" "$HP_PROFILE" "$HP_AUTO_SWITCH" "$HP_LOW_BATT" "$HP_GOVERNOR" >> "$LOG_FILE" 2>&1 || true
+  sh "$WORK_DIR/scripts/apply_profile_hook.sh" "$HP_PROFILE" "$HP_AUTO_SWITCH" "$HP_LOW_BATT" "$HP_GOVERNOR" "$EFFECTIVE_ROM_TARGET" >> "$LOG_FILE" 2>&1 || true
   tail -n 5 "$LOG_FILE" | while IFS= read -r l; do ui_print "$l"; done
 else
   log_both "  - Optional service.d hook disabled by user."
