@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0
 /*
- * Hideapps SU extension (ABI v3 / Storage v2).
+ * Hideapps SU extension (ABI v3.1 / Storage v2 rev 1).
  *
  * Provides per-app, configurable stock-kernel isolation for apps in the
  * Hideapps SU list:
@@ -75,6 +75,10 @@
 #define KSU_HIDEAPPS_DATA_PATH_LEN 384U
 #define KSU_HIDEAPPS_MAX_USER_SCAN 32U
 #define KSU_HIDEAPPS_LEGACY_V1_FLAGS 0x7FU
+/* Stored in hdr2.reserved once v3.1 persists flags, so pre-v3.1 configs
+ * auto-enable KSU_HIDEAPP_FLAG_ZYGISK_ISOLATE on first load while later
+ * explicit disables are preserved verbatim. */
+#define KSU_HIDEAPPS_V2_FLAG_REV_31 1U
 
 #ifndef TIF_KSU_HIDEAPP
 #define TIF_KSU_HIDEAPP 36
@@ -576,6 +580,7 @@ static const char *const ksu_hideapps_vma_patterns[] = {
     "jit-zygisk",
     "libzygisk",
     "zygisk",
+    "zn-module",
     "lsposed",
     "lspd",
     "libriru",
@@ -1649,6 +1654,7 @@ static void ksu_hideapps_persist_work_fn(struct work_struct *work)
     hdr.count = ksu_hideapps_count;
     hdr.custom_path_count = ksu_hideapps_custom_path_count;
     hdr.cloak_pkg_count = ksu_hideapps_cloak_pkg_count;
+    hdr.reserved = KSU_HIDEAPPS_V2_FLAG_REV_31;
 
     list_for_each_entry (entry, &ksu_hideapps_list, list) {
         snap_cap += sizeof(__u32) * 2 + sizeof(__u16) + strlen(entry->package);
@@ -2005,7 +2011,13 @@ void ksu_hideapps_load(void)
         }
 
         ksu_hideapps_enabled = hdr2.enabled != 0;
-        WRITE_ONCE(ksu_hideapps_flags, (hdr2.flags & KSU_HIDEAPP_FLAGS_ALL));
+        {
+            u32 loaded_flags = hdr2.flags & KSU_HIDEAPP_FLAGS_ALL;
+
+            if (hdr2.reserved < KSU_HIDEAPPS_V2_FLAG_REV_31)
+                loaded_flags |= KSU_HIDEAPP_FLAG_ZYGISK_ISOLATE;
+            WRITE_ONCE(ksu_hideapps_flags, loaded_flags);
+        }
 
         for (i = 0; i < hdr2.count; i++) {
             __u32 prof = 0, pflags = 0;
@@ -2837,6 +2849,8 @@ int ksu_extension_hideapps_io(u32 id, void __user *raw)
             status |= KSU_HIDEAPPS_AUDIT_VFS_MARKED;
         if (hidden && (eff & KSU_HIDEAPP_FLAG_COMPANION_CLOAK))
             status |= KSU_HIDEAPPS_AUDIT_COMPANION_CLOAK;
+        if (hidden && (eff & KSU_HIDEAPP_FLAG_ZYGISK_ISOLATE))
+            status |= KSU_HIDEAPPS_AUDIT_ZYGISK_ISOLATE;
         status |= ((profile & 0xFFU) << KSU_HIDEAPPS_AUDIT_PROFILE_SHIFT);
 
         cmd.flags = hidden ? eff : 0U;

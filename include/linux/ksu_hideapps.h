@@ -26,6 +26,7 @@ struct task_struct;
 #define KSU_HIDEAPP_FLAG_CUSTOM_VFS_PATHS    (1u << 9)
 #define KSU_HIDEAPP_FLAG_COMPANION_CLOAK     (1u << 10)
 #define KSU_HIDEAPP_FLAG_NOMOUNT_BYPASS      (1u << 11)
+#define KSU_HIDEAPP_FLAG_ZYGISK_ISOLATE      (1u << 12)
 
 #ifdef CONFIG_KSU
 bool ksu_hideapps_is_current_hidden(u32 flag);

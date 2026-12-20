@@ -27,7 +27,7 @@ HyperKernel Rosemary (4.19.325) — Changelog
   + Vendored KazeSU (35080, synced with FinalEditing/KazeSU 39869e34)
     pinned to Rosemary Manager signature (V2-only, 0x352)
   + SUSFS v2.4.0 with runtime verification & PRIORITY_UID_FILTER
-  + Hideapps SU ABI v3 & True Stock SELinux Hide
+  + Hideapps SU ABI v3.1 & True Stock SELinux Hide
     + Fixed /proc/self hiding when hidden UID retains KSU domain
     + Unified & expanded maps/smaps/pagemap filtering (22 CI patterns,
       full d_path() resolution) and added /proc/<pid>/map_files filtering

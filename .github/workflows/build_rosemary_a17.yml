@@ -98,7 +98,7 @@ jobs:
           DEFCONFIG="arch/arm64/configs/${{ inputs.defconfig }}"
 
           if [ "$VARIANT" = "KazeSU" ]; then
-            echo "Using vendored KazeSU + SUSFS v2.4.0 + Native KPM + Hideapps SU ABI v3 + NoMount"
+            echo "Using vendored KazeSU + SUSFS v2.4.0 + Native KPM + Hideapps SU ABI v3.1 + NoMount"
             test -e drivers/kernelsu/Kconfig
             test -e drivers/kernelsu/include/uapi/extension.h
           else

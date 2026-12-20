@@ -21,7 +21,7 @@ warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
   Licensed under the Apache License, Version 2.0
   https://github.com/Miustone/AROMA-Next-Installer
 
-- KazeSU / SUSFS v2.4.0 / NoMount / Hideapps SU ABI v3 / Native KPM
+- KazeSU / SUSFS v2.4.0 / NoMount / Hideapps SU ABI v3.1 / Native KPM
   (Included only in KazeSU edition builds; omitted in Vanilla builds.)
 
 3. Important Safety & Thermal Notice
