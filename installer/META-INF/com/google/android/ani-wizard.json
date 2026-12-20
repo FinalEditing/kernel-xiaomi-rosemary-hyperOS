@@ -24,7 +24,7 @@
     { "key": "android_ver", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" android_ver", "default": "unknown" },
     { "key": "rom_info", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" rom_info", "default": "unknown" },
     { "key": "variant", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" variant", "default": "KazeSU" },
-    { "key": "edition_summary", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" edition_summary", "default": "KazeSU 35086, SUSFS v2.4.0, Hideapps SU ABI v3.1, NoMount & Native ARM64 KPM" },
+    { "key": "edition_summary", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" edition_summary", "default": "KazeSU 35088, SUSFS v2.4.0, Hideapps SU ABI v3.1, NoMount & Native ARM64 KPM" },
     { "key": "has_payload", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" has_payload", "default": "0" },
     { "key": "backup_target_dir", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" backup_target_dir", "default": "NONE" },
     { "key": "backup_writable", "cmd": "sh \"${ANI_PROBE_DIR:-/tmp/aroma-ak3/scripts}/probe_env.sh\" backup_writable", "default": "0" },

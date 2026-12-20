@@ -157,7 +157,7 @@ get_edition_summary() {
   if [ "$v" = "Vanilla" ]; then
     printf 'Vanilla build (stock security, no KazeSU / SUSFS / KPM / NoMount)'
   else
-    printf 'KazeSU 35086, SUSFS v2.4.0, Hideapps SU ABI v3.1, True Stock SELinux Hide, NoMount & Native ARM64 KPM'
+    printf 'KazeSU 35088, SUSFS v2.4.0, Hideapps SU ABI v3.1, True Stock SELinux Hide, NoMount & Native ARM64 KPM'
   fi
 }
 

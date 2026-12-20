@@ -27,8 +27,11 @@ static void ksu_hideapp_show_sanitized_cmdline(struct seq_file *m)
 		{ "androidboot.veritymode=eio", "androidboot.veritymode=enforcing" },
 		{ "androidboot.warranty_bit=1", "androidboot.warranty_bit=0" },
 		{ "androidboot.secboot=disabled", "androidboot.secboot=enabled" },
+		{ "buildvariant=userdebug", "buildvariant=user" },
+		{ "buildvariant=eng", "buildvariant=user" },
 	};
 	const char *p = saved_command_line;
+	bool emitted = false;
 
 	while (*p) {
 		const char *tok_start = p;
@@ -39,6 +42,12 @@ static void ksu_hideapp_show_sanitized_cmdline(struct seq_file *m)
 			p++;
 		tok_len = (size_t)(p - tok_start);
 
+		if (tok_len > 11 && !memcmp(tok_start, "slub_debug=", 11)) {
+			while (*p == ' ')
+				p++;
+			continue;
+		}
+
 		for (i = 0; i < ARRAY_SIZE(replacements); i++) {
 			size_t mlen = strlen(replacements[i].match);
 
@@ -48,15 +57,18 @@ static void ksu_hideapp_show_sanitized_cmdline(struct seq_file *m)
 			}
 		}
 
-		if (rep)
-			seq_puts(m, rep);
-		else if (tok_len)
-			seq_write(m, tok_start, tok_len);
-
-		while (*p == ' ') {
-			seq_putc(m, ' ');
-			p++;
+		if (tok_len) {
+			if (emitted)
+				seq_putc(m, ' ');
+			if (rep)
+				seq_puts(m, rep);
+			else
+				seq_write(m, tok_start, tok_len);
+			emitted = true;
 		}
+
+		while (*p == ' ')
+			p++;
 	}
 	seq_putc(m, '\n');
 }
