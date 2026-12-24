@@ -1,7 +1,36 @@
 HyperKernel Rosemary (4.19.325) — Changelog
 =============================================
 
-[Current Release - v1.12 (012)]
+[Current Release - v1.13 (013)]
++ Android 26Q3+ (5.15) Mainline netbpfload support:
+  + Bumped newuname release spoof from 5.10.236 to 5.15.178
+    (kver 0x50f00b2), still scoped strictly to bpfloader,
+    netbpfload, and netd with uid == 0.
+  + Added bpf_get_netns_cookie helper for sock_ops and cgroup
+    sockopt programs (include/linux/bpf.h, net/core/filter.c,
+    kernel/bpf/cgroup.c).
+  + Implemented real BIND_NO_CAP_NET_BIND_SERVICE semantics
+    (BPF_RET_BIND_NO_CAP_NET_BIND_SERVICE, r0 bit 1) for
+    BPF_CGROUP_INET4_BIND and BPF_CGROUP_INET6_BIND
+    (include/linux/bpf-cgroup.h, include/net/inet_common.h,
+    kernel/bpf/cgroup.c, kernel/bpf/verifier.c,
+    net/ipv4/af_inet.c, net/ipv6/af_inet6.c), preserving the
+    existing 4-arg __cgroup_bpf_run_filter_sock_addr() API.
+  + Activates all 6 Android 5_15 mainline programs on
+    com.android.tethering@373511120:
+    schedcls_set_dscp_ether, bind4_inet4_bind, bind6_inet6_bind,
+    getsockopt_prog, setsockopt_prog, and sockops_prog.
+  + Note: remaining 5.11-5.15 BPF features (task_storage,
+    ktime_get_coarse_ns, check_mtu, for_each_map_elem, timer_*,
+    BPF_ATOMIC/BPF_FETCH, BPF_JMP32, CONFIG_DEBUG_INFO_BTF) are
+    not yet backported.
+  + Verified live on HyperOS 4 / Android 17 (API 37, Enforcing,
+    stock SELinux policy): NetBpfLoad loaded 5/5 mainline
+    objects in 87 ms with zero verifier errors, 25/25 APEXes
+    active, dm-48..dm-72 healthy, Wi-Fi/ICMP/DNS validated,
+    and zero crashes.
+
+[v1.12 (012)]
 + Fixed Google Play System / Mainline APEX update bootloop & revert
   (device-mapper KOBJ_ADD uevent race on Linux 4.19):
   + Added GENHD_FL_SUPPRESS_ADD_UEVENT (include/linux/genhd.h,
