@@ -1113,10 +1113,11 @@ EXPORT_SYMBOL(__cgroup_bpf_run_filter_sk);
  * This function will return %-EPERM if an attached program is found and
  * returned value != 1 during execution. In all other cases, 0 is returned.
  */
-int __cgroup_bpf_run_filter_sock_addr(struct sock *sk,
-				      struct sockaddr *uaddr,
-				      enum bpf_attach_type type,
-				      void *t_ctx)
+int __cgroup_bpf_run_filter_sock_addr_flags(struct sock *sk,
+					    struct sockaddr *uaddr,
+					    enum bpf_attach_type type,
+					    void *t_ctx,
+					    u32 *flags)
 {
 	struct bpf_sock_addr_kern ctx = {
 		.sk = sk,
@@ -1125,7 +1126,10 @@ int __cgroup_bpf_run_filter_sock_addr(struct sock *sk,
 	};
 	struct sockaddr_storage unspec;
 	struct cgroup *cgrp;
-	int ret;
+	struct bpf_prog_array_item *item;
+	struct bpf_prog *prog;
+	struct bpf_prog_array *array;
+	u32 ret = 1;
 
 	/* Check socket family since not all sockets represent network
 	 * endpoint (e.g. AF_UNIX).
@@ -1139,9 +1143,36 @@ int __cgroup_bpf_run_filter_sock_addr(struct sock *sk,
 	}
 
 	cgrp = sock_cgroup_ptr(&sk->sk_cgrp_data);
-	ret = BPF_PROG_RUN_ARRAY(cgrp->bpf.effective[type], &ctx, BPF_PROG_RUN);
+	migrate_disable();
+	rcu_read_lock();
+	array = rcu_dereference(cgrp->bpf.effective[type]);
+	item = &array->items[0];
+	while ((prog = READ_ONCE(item->prog))) {
+		u32 prog_ret;
 
-	return ret == 1 ? 0 : -EPERM;
+		if (unlikely(bpf_cgroup_storage_set(item->cgroup_storage)))
+			break;
+		prog_ret = BPF_PROG_RUN(prog, &ctx);
+		bpf_cgroup_storage_unset();
+		ret &= (prog_ret & 1);
+		if (flags)
+			*flags |= (prog_ret & ~1);
+		item++;
+	}
+	rcu_read_unlock();
+	migrate_enable();
+
+	return ret ? 0 : -EPERM;
+}
+EXPORT_SYMBOL(__cgroup_bpf_run_filter_sock_addr_flags);
+
+int __cgroup_bpf_run_filter_sock_addr(struct sock *sk,
+				      struct sockaddr *uaddr,
+				      enum bpf_attach_type type,
+				      void *t_ctx)
+{
+	return __cgroup_bpf_run_filter_sock_addr_flags(sk, uaddr, type, t_ctx,
+						       NULL);
 }
 EXPORT_SYMBOL(__cgroup_bpf_run_filter_sock_addr);
 
@@ -1824,6 +1855,8 @@ cg_sockopt_func_proto(enum bpf_func_id func_id, const struct bpf_prog *prog)
 		return &bpf_sk_storage_get_proto;
 	case BPF_FUNC_sk_storage_delete:
 		return &bpf_sk_storage_delete_proto;
+	case BPF_FUNC_get_netns_cookie:
+		return &bpf_get_netns_cookie_sock_opt_proto;
 #endif
 #ifdef CONFIG_INET
 	case BPF_FUNC_tcp_sock:
