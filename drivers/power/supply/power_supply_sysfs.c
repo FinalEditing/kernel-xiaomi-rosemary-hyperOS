@@ -607,6 +607,7 @@ static struct device_attribute power_supply_attrs[] = {
 	/* Local extensions of type int64_t */
 	POWER_SUPPLY_ATTR(charge_charger_state),
 	POWER_SUPPLY_ATTR(apdo_max),
+	POWER_SUPPLY_ATTR(power_max),
 	POWER_SUPPLY_ATTR(real_soc),
 };
 

@@ -772,6 +772,23 @@ static int mt_usb_get_property(struct power_supply *psy,
 	case POWER_SUPPLY_PROP_APDO_MAX:
 		val->intval = mtk_chg->cti->apdo_max;
 		break;
+	case POWER_SUPPLY_PROP_POWER_MAX:
+		if (mtk_chg->cti->typec_mode == POWER_SUPPLY_TYPEC_NONE)
+			val->intval = 0;
+		else if (mtk_chg->cti->apdo_max > 0)
+			val->intval = mtk_chg->cti->apdo_max;
+		else if (charger_manager_pd_is_online() ||
+			 mtk_chg->chg_type == HVDCP_CHARGER)
+			val->intval = 18;
+		else if (mtk_chg->chg_type == STANDARD_CHARGER)
+			val->intval = 10;
+		else if (mtk_chg->chg_type == CHARGING_HOST)
+			val->intval = 7;
+		else if (mtk_chg->chg_type == STANDARD_HOST)
+			val->intval = 2;
+		else
+			val->intval = 0;
+		break;
 	default:
 		return -EINVAL;
 	}
@@ -978,6 +995,7 @@ static enum power_supply_property mt_usb_properties[] = {
 	POWER_SUPPLY_PROP_APDO_MAX,
 #endif
 	POWER_SUPPLY_PROP_QUICK_CHARGE_TYPE,
+	POWER_SUPPLY_PROP_POWER_MAX,
 	POWER_SUPPLY_PROP_TYPE_RECHECK,
 	POWER_SUPPLY_PROP_PD_VERIFY_IN_PROCESS,
 #ifdef CONFIG_MTBF_SUPPORT
