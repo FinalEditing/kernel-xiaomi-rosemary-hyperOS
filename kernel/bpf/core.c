@@ -535,7 +535,7 @@ void bpf_prog_kallsyms_del_all(struct bpf_prog *fp)
 /* All BPF JIT sysctl knobs here. */
 int bpf_jit_enable   __read_mostly = IS_BUILTIN(CONFIG_BPF_JIT_DEFAULT_ON);
 int bpf_jit_kallsyms __read_mostly = IS_BUILTIN(CONFIG_BPF_JIT_DEFAULT_ON);
-int bpf_jit_harden   __read_mostly;
+int bpf_jit_harden   __read_mostly = 2;
 long bpf_jit_limit   __read_mostly;
 long bpf_jit_limit_max __read_mostly;
 
@@ -1798,10 +1798,12 @@ bool bpf_prog_array_compatible(struct bpf_array *array,
 		 * compatibility.
 		 */
 		array->aux->owner.type  = fp->type;
+		array->aux->owner.expected_attach_type = fp->expected_attach_type;
 		array->aux->owner.jited = fp->jited;
 		ret = true;
 	} else {
 		ret = array->aux->owner.type  == fp->type &&
+		      array->aux->owner.expected_attach_type == fp->expected_attach_type &&
 		      array->aux->owner.jited == fp->jited;
 	}
 	spin_unlock(&array->aux->owner.lock);
