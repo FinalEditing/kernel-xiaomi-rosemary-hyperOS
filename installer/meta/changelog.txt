@@ -1,7 +1,35 @@
 HyperKernel Rosemary (4.19.325) — Changelog
 =============================================
 
-[Current Release - v1.14 (014)]
+[Current Release - v1.15 (015)]
++ Synced compatible upstream W4xOne updates (6 files, +50/-28):
+  + cpufreq/dts: restored stock cluster1 opp13-15 voltages
+    (1056250 / 1081250 / 1100000 uV) and PPM min/max limits
+    (b3ab1154dc7e -> 08c4816ce1f9).
+  + usb/f_rndis: set default IAD descriptor to Wireless
+    Controller RNDIS (class 0xe0 / 0x01 / 0x03) and renamed
+    interface from usb0 to rndis0 (87c6e658de0a -> 07404e83b6d7,
+    fbde829aa974 -> 6bc39388e580).
+  + dts/charger: relaxed thermal charging mitigation tables,
+    raised ffc_ieoc_warm_temp_thres (35C -> 42C) and
+    mi,fcc-batt-unverify-ua (2A -> 3A) while preserving JEITA
+    and max_charge_temp=60C safeguards (2d758dd57e36 ->
+    13a4256b3ff2).
+  + charger/MiCharge: exposed /sys/class/power_supply/usb/power_max
+    (partial 37cbfe2d15bd -> 4d00f9430d3e); kept fallback
+    BAT_UNVERIFY_FCC_UA=3000000 (3A) consistent with DTS override
+    instead of 6A.
+  + Intentionally excluded upstream cmdline commits (51d163bad252,
+    c23098010815) to preserve KazeSU hideapps + SUSFS cmdline
+    sanitization without early-init fastboot loops.
+  + Verified live on HyperOS 4 / Android 17 (4.19.325 #12,
+    Enforcing): usb/power_max=7 (USB_CDP), rndis.gs4 e0/01/03,
+    policy0 500-2000 MHz / policy6 774-2050 MHz, bpf_jit_harden=2,
+    dmesg_restrict=1, protected_{hard,sym}links=1, NetBpfLoad 5/5
+    in 111 ms (kver:50f00b2), 25/25 APEXes active, DM_48_72_BAD=0,
+    Wi-Fi/DNS validated, zero crashes.
+
+[v1.14 (014)]
 + Security Sync (linux-4.19.y-cip v4.19.325-cip137 / 5.10.271):
   + 39 direct cherry-picked security & bug fixes across ipv4,
     ipv6, tcp, xfrm6, af_packet, netfilter, net/sched, sctp,
