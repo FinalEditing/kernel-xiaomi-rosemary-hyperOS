@@ -1,7 +1,43 @@
 HyperKernel Rosemary (4.19.325) — Changelog
 =============================================
 
-[Current Release - v1.13 (013)]
+[Current Release - v1.14 (014)]
++ Security Sync (linux-4.19.y-cip v4.19.325-cip137 / 5.10.271):
+  + 39 direct cherry-picked security & bug fixes across ipv4,
+    ipv6, tcp, xfrm6, af_packet, netfilter, net/sched, sctp,
+    bridge, vlan, llc, bpf, selinux, fsnotify, workqueue,
+    nl80211, xhci, scsi, and input.
+  + 6 manually adapted CIP137 fixes (commit 77e06dd5f12e):
+    - sock_ops rtt_min OOB read fix (net/core/filter.c)
+    - BPF prog_array expected_attach_type tailcall check
+      (include/linux/bpf.h, kernel/bpf/core.c)
+    - Reject swapon() on fscrypt-encrypted files (mm/swapfile.c)
+    - Hold nfnl_lock in nfnetlink_queue event notifier
+      (net/netfilter/nfnetlink_queue.c)
+    - Bail out of dm_resume() on DMF_FREEING (drivers/md/dm.c)
+    - Widen blk_sizeof_priv to unsigned int for TPACKET_V3
+      (net/packet/internal.h)
++ Full Kernel Hardening:
+  + Enabled in rosemary_defconfig: CONFIG_BPF_UNPRIV_DEFAULT_OFF,
+    CONFIG_SECURITY_DMESG_RESTRICT, CONFIG_SLAB_FREELIST_HARDENED,
+    CONFIG_SLAB_FREELIST_RANDOM, CONFIG_INIT_STACK_ALL_ZERO,
+    CONFIG_INIT_ON_ALLOC_DEFAULT_ON (LOCALVERSION_AUTO kept off).
+  + Kernel sysctl defaults: sysctl_protected_symlinks=1,
+    sysctl_protected_hardlinks=1 (fs/namei.c), bpf_jit_harden=2
+    (kernel/bpf/core.c).
+  + Note: kernel.unprivileged_bpf_disabled starts at 2 at boot,
+    then netbpfload explicitly sets it to 0 because Android 17
+    BpfNetMaps/NetworkMonitor lack CAP_BPF on Linux 4.19.
+    kernel.perf_event_paranoid=-1 is set by stock AOSP
+    init-perfetto.rc (guarded by SELinux proc_perf).
+  + Verified live on HyperOS 4 / Android 17 (API 37, Enforcing,
+    stock SELinux policy): dmesg_restrict=1 blocks non-root
+    reads, bpf_jit_harden=2, protected_{hard,sym}links=1,
+    NetBpfLoad 5/5 in 111 ms (kver:50f00b2), all 6 5_15 programs
+    active, 25/25 APEXes active, DM_48_72_BAD=0, Wi-Fi/DNS OK,
+    zero crashes.
+
+[v1.13 (013)]
 + Android 26Q3+ (5.15) Mainline netbpfload support:
   + Bumped newuname release spoof from 5.10.236 to 5.15.178
     (kver 0x50f00b2), still scoped strictly to bpfloader,
