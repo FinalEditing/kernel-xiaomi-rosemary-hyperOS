@@ -1,7 +1,24 @@
 HyperKernel Rosemary (4.19.325) — Changelog
 =============================================
 
-[Current Release - v1.10 (010)]
+[Current Release - v1.11 (011)]
++ Android 25Q4 Mainline (com.android.tethering@373511120) netbpfload support:
+  + Bumped newuname release spoof from 5.4.186 to 5.10.236, scoped
+    strictly to bpfloader, netbpfload, and netd with uid == 0.
+  + Verified all 157 Linux 5.10 BPF helpers (through redirect_peer),
+    RINGBUF, INODE_STORAGE, SK_LOOKUP, and BPF_LINK_CREATE are present.
+  + Intentionally stays on 5.10.x (not 5.15) until 5.11-5.15 BPF
+    helpers (task_storage, ktime_get_coarse_ns, check_mtu,
+    for_each_map_elem, timer_init, get_func_ip) are backported.
++ Fixed userfaultfd memcg LRU underflow warning (mm/userfaultfd.c):
+  + Commit memcg charge inside mfill_atomic_install_pte() under the page
+    table lock strictly before lru_cache_add_active_or_unevictable()
+    and set_pte_at().
+  + Fixes root-cause mismatch causing mem_cgroup_update_lru_size(..., 1,
+    -1): lru_size -1 warnings during ART HeapTaskDaemon madvise ->
+    zap_page_range -> release_pages (without hiding WARN_ONCE).
+
+[v1.10 (010)]
 + Fixed /data/app VFS deadlock (D-state freeze during Play Store /
   installd installs & updates):
   + Replaced in-actor kern_path() and recursive
