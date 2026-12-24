@@ -39,6 +39,7 @@ bool ksu_hideapps_is_target_task_hidden_for_current(struct task_struct *task);
 bool ksu_hideapps_is_vma_file_hidden(struct file *file);
 void ksu_hideapps_sanitize_uts(char *release, size_t rlen, char *version, size_t vlen);
 void ksu_hideapps_refresh_vfs_marks(void);
+void ksu_hideapps_schedule_vfs_refresh(void);
 bool ksu_hideapps_should_hide_fuse_name(struct dentry *parent, const struct qstr *name);
 
 bool ksu_selinux_hide_is_enabled(void);
@@ -93,6 +94,10 @@ static inline void ksu_hideapps_sanitize_uts(char *release, size_t rlen, char *v
 }
 
 static inline void ksu_hideapps_refresh_vfs_marks(void)
+{
+}
+
+static inline void ksu_hideapps_schedule_vfs_refresh(void)
 {
 }
 

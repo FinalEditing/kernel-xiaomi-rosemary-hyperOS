@@ -2823,7 +2823,7 @@ static void susfs_run_extra_works(struct work_struct *work) {
 #ifdef CONFIG_KSU_SUSFS_SUS_PATH
 	susfs_run_sus_path_loop();
 #endif // #ifdef CONFIG_KSU_SUSFS_SUS_PATH
-	ksu_hideapps_refresh_vfs_marks();
+	ksu_hideapps_schedule_vfs_refresh();
 }
 
 /* susfs_init */

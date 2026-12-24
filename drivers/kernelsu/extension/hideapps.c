@@ -1350,16 +1350,26 @@ static void ksu_hideapps_collect_user_ids(const char *root_dir, struct hideapps_
     filp_close(file, NULL);
 }
 
+#define KSU_HIDEAPPS_MAX_SCAN_DIRS 4096U
+
+struct hideapps_scan_path {
+    struct list_head list;
+    char path[KSU_HIDEAPPS_DATA_PATH_LEN];
+    int depth;
+};
+
 struct hideapps_app_scan_ctx {
     struct dir_context ctx;
     const char *parent_dir;
     char (*pkgs)[KSU_MAX_PACKAGE_NAME];
     u32 pkg_count;
-    int bit;
     int depth;
     u32 child_count;
-    bool matched_pkg;
-    u32 *marked_total;
+    u32 *queued_dirs;
+    struct list_head *mark_list;
+    struct list_head *dir_queue;
+    char sub_path[KSU_HIDEAPPS_DATA_PATH_LEN];
+    char pkg[KSU_MAX_PACKAGE_NAME];
 };
 
 static bool ksu_hideapps_pkg_in_list(const char *pkg, char (*list)[KSU_MAX_PACKAGE_NAME], u32 count)
@@ -1373,17 +1383,12 @@ static bool ksu_hideapps_pkg_in_list(const char *pkg, char (*list)[KSU_MAX_PACKA
     return false;
 }
 
-static void ksu_hideapps_scan_data_app_dir(const char *dir_path, int depth, int bit,
-                                           char (*pkgs)[KSU_MAX_PACKAGE_NAME], u32 pkg_count,
-                                           u32 *marked_total);
-
 static HIDEAPPS_FILLDIR_RET ksu_hideapps_app_dir_actor(struct dir_context *ctx, const char *name,
                                                        int namelen, loff_t off, u64 ino,
                                                        unsigned int d_type)
 {
     struct hideapps_app_scan_ctx *scan = container_of(ctx, struct hideapps_app_scan_ctx, ctx);
-    char sub_path[KSU_HIDEAPPS_DATA_PATH_LEN];
-    char pkg[KSU_MAX_PACKAGE_NAME];
+    struct hideapps_scan_path *item;
 
     if ((namelen == 1 && name[0] == '.') || (namelen == 2 && name[0] == '.' && name[1] == '.'))
         return HIDEAPPS_FILLDIR_CONT;
@@ -1393,21 +1398,30 @@ static HIDEAPPS_FILLDIR_RET ksu_hideapps_app_dir_actor(struct dir_context *ctx, 
     if (d_type != DT_DIR && d_type != DT_UNKNOWN)
         return HIDEAPPS_FILLDIR_CONT;
 
-    if (snprintf(sub_path, sizeof(sub_path), "%s/%.*s", scan->parent_dir, namelen, name) >=
-        (int)sizeof(sub_path))
+    if (snprintf(scan->sub_path, sizeof(scan->sub_path), "%s/%.*s", scan->parent_dir, namelen,
+                 name) >= (int)sizeof(scan->sub_path))
         return HIDEAPPS_FILLDIR_CONT;
 
-    if (get_pkg_from_apk_dir_path(pkg, sub_path) >= 0 &&
-        ksu_hideapps_pkg_in_list(pkg, scan->pkgs, scan->pkg_count)) {
-        if (ksu_hideapps_set_path_bit(sub_path, scan->bit) && scan->marked_total)
-            (*scan->marked_total)++;
-        scan->matched_pkg = true;
+    if (get_pkg_from_apk_dir_path(scan->pkg, scan->sub_path) >= 0 &&
+        ksu_hideapps_pkg_in_list(scan->pkg, scan->pkgs, scan->pkg_count)) {
+        item = kmalloc(sizeof(*item), GFP_NOFS | __GFP_NOWARN);
+        if (item) {
+            strscpy(item->path, scan->sub_path, sizeof(item->path));
+            item->depth = 0;
+            list_add_tail(&item->list, scan->mark_list);
+        }
         return HIDEAPPS_FILLDIR_CONT;
     }
 
-    if (scan->depth > 0 && namelen >= 2 && name[0] == '~' && name[1] == '~') {
-        ksu_hideapps_scan_data_app_dir(sub_path, scan->depth - 1, scan->bit, scan->pkgs,
-                                       scan->pkg_count, scan->marked_total);
+    if (scan->depth > 0 && namelen >= 2 && name[0] == '~' && name[1] == '~' &&
+        *scan->queued_dirs < KSU_HIDEAPPS_MAX_SCAN_DIRS) {
+        item = kmalloc(sizeof(*item), GFP_NOFS | __GFP_NOWARN);
+        if (item) {
+            strscpy(item->path, scan->sub_path, sizeof(item->path));
+            item->depth = scan->depth - 1;
+            list_add_tail(&item->list, scan->dir_queue);
+            (*scan->queued_dirs)++;
+        }
     }
 
     return HIDEAPPS_FILLDIR_CONT;
@@ -1417,33 +1431,77 @@ static void ksu_hideapps_scan_data_app_dir(const char *dir_path, int depth, int 
                                            char (*pkgs)[KSU_MAX_PACKAGE_NAME], u32 pkg_count,
                                            u32 *marked_total)
 {
-    struct file *file;
-    struct hideapps_app_scan_ctx scan = {
-        .ctx.actor = ksu_hideapps_app_dir_actor,
-        .parent_dir = dir_path,
-        .pkgs = pkgs,
-        .pkg_count = pkg_count,
-        .bit = bit,
-        .depth = depth,
-        .child_count = 0,
-        .matched_pkg = false,
-        .marked_total = marked_total,
-    };
+    LIST_HEAD(dir_queue);
+    struct hideapps_app_scan_ctx *scan;
+    struct hideapps_scan_path *root, *cur, *n;
+    u32 queued_dirs = 0;
 
     if (pkg_count == 0)
         return;
 
-    file = ksu_filp_open_nonotify(dir_path, O_RDONLY | O_NOFOLLOW | O_NOATIME | O_DIRECTORY);
-    if (IS_ERR(file))
+    scan = kzalloc(sizeof(*scan), GFP_KERNEL);
+    root = kmalloc(sizeof(*root), GFP_KERNEL);
+    if (!scan || !root) {
+        kfree(scan);
+        kfree(root);
         return;
-
-    iterate_dir(file, &scan.ctx);
-    filp_close(file, NULL);
-
-    if (scan.matched_pkg && scan.child_count == 1 && strncmp(dir_path, "/data/app/~~", 12) == 0) {
-        if (ksu_hideapps_set_path_bit(dir_path, bit) && marked_total)
-            (*marked_total)++;
     }
+
+    strscpy(root->path, dir_path, sizeof(root->path));
+    root->depth = depth;
+    list_add_tail(&root->list, &dir_queue);
+    queued_dirs = 1;
+
+    while (!list_empty(&dir_queue)) {
+        LIST_HEAD(mark_list);
+        struct file *file;
+        struct hideapps_scan_path *mark, *mn;
+        bool matched_pkg = false;
+
+        cur = list_first_entry(&dir_queue, struct hideapps_scan_path, list);
+        list_del(&cur->list);
+
+        file = ksu_filp_open_nonotify(cur->path, O_RDONLY | O_NOFOLLOW | O_NOATIME | O_DIRECTORY);
+        if (IS_ERR(file)) {
+            kfree(cur);
+            continue;
+        }
+
+        scan->ctx.actor = ksu_hideapps_app_dir_actor;
+        scan->ctx.pos = 0;
+        scan->parent_dir = cur->path;
+        scan->pkgs = pkgs;
+        scan->pkg_count = pkg_count;
+        scan->depth = cur->depth;
+        scan->child_count = 0;
+        scan->queued_dirs = &queued_dirs;
+        scan->mark_list = &mark_list;
+        scan->dir_queue = &dir_queue;
+
+        iterate_dir(file, &scan->ctx);
+        filp_close(file, NULL);
+
+        list_for_each_entry_safe (mark, mn, &mark_list, list) {
+            if (ksu_hideapps_set_path_bit(mark->path, bit) && marked_total)
+                (*marked_total)++;
+            matched_pkg = true;
+            list_del(&mark->list);
+            kfree(mark);
+        }
+
+        if (matched_pkg && scan->child_count == 1 && strncmp(cur->path, "/data/app/~~", 12) == 0) {
+            if (ksu_hideapps_set_path_bit(cur->path, bit) && marked_total)
+                (*marked_total)++;
+        }
+
+        kfree(cur);
+    }
+
+    list_for_each_entry_safe (cur, n, &dir_queue, list) {
+        list_del(&cur->list);
+        kfree(cur);
+    }
+    kfree(scan);
 }
 
 static void ksu_hideapps_mark_pkg_data_trees(char (*pkgs)[KSU_MAX_PACKAGE_NAME], u32 pkg_count,

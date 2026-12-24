@@ -282,10 +282,10 @@ git_commit_count = $(if $(KSU_HAS_OWN_GIT),$(shell cd $(KSU_SRC) && { $(GIT_BIN)
 git_latest_tag   = $(if $(KSU_HAS_OWN_GIT),$(shell cd $(KSU_SRC) && $(GIT_BIN) describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null | sed 's/^v//'))
 
 # Vendored KazeSU build: avoid network fetches or mutating the parent kernel's .git.
-# Pinned to FinalEditing/KazeSU commit 0fd25101 (4092 commits -> 35088) so kernel
+# Pinned to FinalEditing/KazeSU commit 86a2d547 (4093 commits -> 35089) so kernel
 # stays aligned with FinalEditing/KazeSU main (30000 + count + 996).
-KSU_VERSION_PIN  := 35088
-KSU_VERSION_TAG  := v1.0.2-0fd25101@rosemary
+KSU_VERSION_PIN  := 35089
+KSU_VERSION_TAG  := v1.0.2-86a2d547@rosemary
 LOCAL_COUNT      := $(git_commit_count)
 VERSION_TAG      := $(git_latest_tag)
 ifeq ($(VERSION_TAG),)

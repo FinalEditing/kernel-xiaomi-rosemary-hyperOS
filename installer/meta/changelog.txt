@@ -1,7 +1,21 @@
 HyperKernel Rosemary (4.19.325) — Changelog
 =============================================
 
-[Current Release]
+[Current Release - v1.10 (010)]
++ Fixed /data/app VFS deadlock (D-state freeze during Play Store /
+  installd installs & updates):
+  + Replaced in-actor kern_path() and recursive
+    ksu_hideapps_scan_data_app_dir() calls with an iterative BFS queue
+    using GFP_NOFS allocations (all lookups & subdir scans run after
+    iterate_dir() returns and filp_close() releases directory locks).
+  + Eliminates f2fs (.iterate_shared) rwsem fairness deadlocks and
+    incfs (.iterate) exclusive down_write vs lookup_slow() self-deadlocks.
+  + Capped BFS queue at 4096 dirs & moved actor scratch buffers off stack.
++ Serialized susfs_run_extra_works() VFS refreshes via
+  ksu_hideapps_schedule_vfs_refresh() to eliminate concurrent /data/app
+  scans and avoid delaying susfs_run_sus_path_loop().
++ Unified HyperOS + AOSP + EROFS / F2FS compression compatibility
+  installer with live superblock probe (probe_env.sh + kernel_caps.env).
 + Modern Touch GUI Installer powered by AROMA-Next-Installer V26.12-RC7
   + AnyKernel3 backend (supports Recovery Touch GUI, DRM/fbdev, and
   automatic Volume-Key fallback).
@@ -24,8 +38,8 @@ HyperKernel Rosemary (4.19.325) — Changelog
     expose_in_cpufreq=1)
   + Live read-back in /sys/kernel/hyper_profiles/governor_params & status
 + KazeSU Edition features (omitted in Vanilla edition):
-  + Vendored KazeSU (35080, synced with FinalEditing/KazeSU 39869e34)
-    pinned to Rosemary Manager signature (V2-only, 0x352)
+  + Vendored KazeSU (35089, synced with FinalEditing/KazeSU 86a2d547)
+    pinned to Rosemary Manager signature (V2-only, 0x352 / 10462feb)
   + SUSFS v2.4.0 with runtime verification & PRIORITY_UID_FILTER
   + Hideapps SU ABI v3.1 & True Stock SELinux Hide
     + Fixed /proc/self hiding when hidden UID retains KSU domain
