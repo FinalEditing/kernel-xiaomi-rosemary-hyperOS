@@ -1,7 +1,25 @@
 HyperKernel Rosemary (4.19.325) — Changelog
 =============================================
 
-[Current Release - v1.11 (011)]
+[Current Release - v1.12 (012)]
++ Fixed Google Play System / Mainline APEX update bootloop & revert
+  (device-mapper KOBJ_ADD uevent race on Linux 4.19):
+  + Added GENHD_FL_SUPPRESS_ADD_UEVENT (include/linux/genhd.h,
+    block/genhd.c) so alloc_dev() defers KOBJ_ADD until both
+    dm_sysfs_init() and dm_hash_insert() finish in dev_create()
+    (drivers/md/dm.c, drivers/md/dm-ioctl.c).
+  + Ensures ueventd always sees /sys/block/dm-N/dm/{name,uuid} on
+    device add and creates /dev/block/dm-N for *.apex directly as
+    0644 root:system u:object_r:apex_dm_device:s0 instead of
+    0600 root:root u:object_r:dm_device:s0 (fixes apexd utimes
+    EACCES and system_server open/parse Permission denied on dm-48
+    without any ROM/SELinux workarounds).
+  + Verified live on HyperOS 4 / Android 17 (API 37, Enforcing,
+    stock SELinux policy): 25/25 25Q4 APEX modules (including
+    com.android.tethering@373511120 -> 2026-11-01S+) activated on
+    boot #1 with no second reboot.
+
+[v1.11 (011)]
 + Android 25Q4 Mainline (com.android.tethering@373511120) netbpfload support:
   + Bumped newuname release spoof from 5.4.186 to 5.10.236, scoped
     strictly to bpfloader, netbpfload, and netd with uid == 0.

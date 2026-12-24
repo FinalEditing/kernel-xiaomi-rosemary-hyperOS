@@ -1956,6 +1956,11 @@ static struct mapped_device *alloc_dev(int minor)
 	}
 	md->dax_dev = dax_dev;
 
+	/*
+	 * Defer KOBJ_ADD until dm_sysfs_init() and dm_hash_insert() finish so
+	 * userspace (ueventd) always sees dm/name and dm/uuid on device add.
+	 */
+	md->disk->flags |= GENHD_FL_SUPPRESS_ADD_UEVENT;
 	add_disk_no_queue_reg(md->disk);
 	format_dev_t(md->name, MKDEV(_major, minor));
 

@@ -767,6 +767,10 @@ static int dev_create(struct file *filp, struct dm_ioctl *param, size_t param_si
 		return r;
 	}
 
+	dm_disk(md)->flags &= ~GENHD_FL_SUPPRESS_ADD_UEVENT;
+	dev_set_uevent_suppress(disk_to_dev(dm_disk(md)), 0);
+	dm_kobject_uevent(md, KOBJ_ADD, 0);
+
 	param->flags &= ~DM_INACTIVE_PRESENT_FLAG;
 
 	__dev_status(md, param);

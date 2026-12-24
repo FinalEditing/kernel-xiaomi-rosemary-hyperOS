@@ -640,15 +640,17 @@ static void register_disk(struct device *parent, struct gendisk *disk)
 	blkdev_put(bdev, FMODE_READ);
 
 exit:
-	/* announce disk after possible partitions are created */
-	dev_set_uevent_suppress(ddev, 0);
-	kobject_uevent(&ddev->kobj, KOBJ_ADD);
+	if (!(disk->flags & GENHD_FL_SUPPRESS_ADD_UEVENT)) {
+		/* announce disk after possible partitions are created */
+		dev_set_uevent_suppress(ddev, 0);
+		kobject_uevent(&ddev->kobj, KOBJ_ADD);
 
-	/* announce possible partitions */
-	disk_part_iter_init(&piter, disk, 0);
-	while ((part = disk_part_iter_next(&piter)))
-		kobject_uevent(&part_to_dev(part)->kobj, KOBJ_ADD);
-	disk_part_iter_exit(&piter);
+		/* announce possible partitions */
+		disk_part_iter_init(&piter, disk, 0);
+		while ((part = disk_part_iter_next(&piter)))
+			kobject_uevent(&part_to_dev(part)->kobj, KOBJ_ADD);
+		disk_part_iter_exit(&piter);
+	}
 
 	if (disk->queue->backing_dev_info->dev) {
 		err = sysfs_create_link(&ddev->kobj,
