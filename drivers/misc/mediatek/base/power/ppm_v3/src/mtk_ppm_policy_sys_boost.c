@@ -172,7 +172,7 @@ void mt_ppm_sysboost_freq(enum ppm_sysboost_user user, unsigned int freq)
 		return;
 	}
 
-	ppm_info("sys boost by %s: req_freq = %d\n",
+	pr_debug(TAG "sys boost by %s: req_freq = %d\n",
 		sysboost_data[user].user_name, freq);
 
 	/* update user freq setting */
@@ -238,7 +238,7 @@ void mt_ppm_sysboost_set_freq_limit(enum ppm_sysboost_user user,
 		return;
 	}
 
-	ppm_info("sys boost by %s: cluster %d min/max freq = %d/%d\n",
+	pr_debug(TAG "sys boost by %s: cluster %d min/max freq = %d/%d\n",
 		sysboost_data[user].user_name, cluster, min_freq, max_freq);
 
 	if (min_freq > max_freq && max_freq != -1)

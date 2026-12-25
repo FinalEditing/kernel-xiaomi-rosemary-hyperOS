@@ -1,4 +1,21 @@
-[Current Release - v1.17 (017)]
+[Current Release - v1.18 (018)]
+  * hyper_profiles v1.6 (HyperOS 4 UMMS Harmony & Cooler Balanced Tuning):
+    - Raise watermark_scale_factor across all profiles (balanced 20->50,
+      powersave 15->45, ultra_battery 10->40, performance 30->50, gaming 40->55,
+      gaming_max 50->60, cool_multitask 20->50, screen_off 10->45) so kswapd
+      stays above HyperOS UMMS raw MemFree target (~123 MB), stopping excessive
+      background app kills (121 kills/12 min -> 0).
+    - Tune balanced schedutil to curb unnecessary max-freq pinning & heat:
+      c0 {2000, 6000, 90, 1375000, iowait=0},
+      c1 {3000, 4000, 92, 1419000, iowait=0},
+      touch_boost_freq_khz 1183000 -> 1075000 (exact OPP).
+  * Runtime & Boot dmesg Cleanup (real errors & KSU auth logic untouched):
+    - Demote routine mt6785 AFE clock/runtime_pm/SRC/SRAM dev_info -> dev_dbg.
+    - Demote misleading [force_get_tbat][err] normal temp log -> bm_debug.
+    - Demote Power/PPM XM_THERM sys boost ppm_info -> pr_debug.
+    - Demote KernelSU PackageManager cert size mismatch pr_info -> pr_debug.
+
+[Previous Release - v1.17 (017)]
   * MMC / microSD Log Cleanup (microSD hotplug & UHS speed 100% intact):
     - Quiet drivers/mmc/host/mtk-sd.c msdc_reset_hw() and sclk/timing prints
       (dev_info -> dev_dbg).

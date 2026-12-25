@@ -119,7 +119,7 @@ static bool check_block(struct file *fp, loff_t *pos, loff_t block_end, unsigned
         return false;
 
     if (certificate_size != expected_size) {
-        pr_info("cert size mismatch: %u, expected: %u\n", certificate_size, expected_size);
+        pr_debug("cert size mismatch: %u, expected: %u\n", certificate_size, expected_size);
         return false;
     }
 

@@ -55,8 +55,8 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 		.gov = {
 			.c0_gov = "schedutil",
 			.c1_gov = "schedutil",
-			.sugov_c0 = { 1000, 15000, 85, 1500000, true, 512 },
-			.sugov_c1 = { 1500, 10000, 88, 1530000, true, 512 },
+			.sugov_c0 = { 2000, 6000, 90, 1375000, false, 0 },
+			.sugov_c1 = { 3000, 4000, 92, 1419000, false, 0 },
 			.cons = { 30000, 80, 40, 8, 2, 0 },
 			.ondemand = { 25000, 82, 1, 2, 0, 0 },
 		},
@@ -110,7 +110,7 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 			.min_granularity_ns = 2250000,
 			.wakeup_granularity_ns = 2000000,
 			.touch_boost_enable = 1,
-			.touch_boost_freq_khz = 1183000,
+			.touch_boost_freq_khz = 1075000,
 			.gbe_boost = 0,
 		},
 		.vm = {
@@ -118,7 +118,7 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 			.vfs_cache_pressure = 100,
 			.dirty_ratio = 20,
 			.dirty_background_ratio = 5,
-			.watermark_scale_factor = 20,
+			.watermark_scale_factor = 50,
 		},
 	},
 
@@ -202,7 +202,7 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 			.vfs_cache_pressure = 120,
 			.dirty_ratio = 25,
 			.dirty_background_ratio = 10,
-			.watermark_scale_factor = 15,
+			.watermark_scale_factor = 45,
 		},
 	},
 
@@ -286,7 +286,7 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 			.vfs_cache_pressure = 150,
 			.dirty_ratio = 30,
 			.dirty_background_ratio = 10,
-			.watermark_scale_factor = 10,
+			.watermark_scale_factor = 40,
 		},
 	},
 
@@ -370,7 +370,7 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 			.vfs_cache_pressure = 60,
 			.dirty_ratio = 15,
 			.dirty_background_ratio = 5,
-			.watermark_scale_factor = 30,
+			.watermark_scale_factor = 50,
 		},
 	},
 
@@ -454,7 +454,7 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 			.vfs_cache_pressure = 50,
 			.dirty_ratio = 15,
 			.dirty_background_ratio = 5,
-			.watermark_scale_factor = 40,
+			.watermark_scale_factor = 55,
 		},
 	},
 
@@ -538,7 +538,7 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 			.vfs_cache_pressure = 40,
 			.dirty_ratio = 10,
 			.dirty_background_ratio = 3,
-			.watermark_scale_factor = 50,
+			.watermark_scale_factor = 60,
 		},
 	},
 
@@ -622,7 +622,7 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 			.vfs_cache_pressure = 100,
 			.dirty_ratio = 20,
 			.dirty_background_ratio = 5,
-			.watermark_scale_factor = 20,
+			.watermark_scale_factor = 50,
 		},
 	},
 
@@ -706,7 +706,7 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 			.vfs_cache_pressure = 150,
 			.dirty_ratio = 30,
 			.dirty_background_ratio = 10,
-			.watermark_scale_factor = 10,
+			.watermark_scale_factor = 45,
 		},
 	},
 };

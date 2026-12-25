@@ -31,7 +31,7 @@
 #include <mtk_gpufreq.h>
 #include <mtk_ppm_api.h>
 
-#define HYPER_PROFILES_VERSION		"1.5"
+#define HYPER_PROFILES_VERSION		"1.6"
 #define HYPER_CLUSTER0_CPU		0
 #define HYPER_CLUSTER1_CPU		6
 #define HYPER_NUM_CLUSTERS		2
