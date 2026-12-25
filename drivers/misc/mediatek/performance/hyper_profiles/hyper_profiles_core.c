@@ -257,14 +257,13 @@ static void hp_gov_sync_work_fn(struct work_struct *work)
 	const struct hyper_profile_desc *p;
 	unsigned long flags;
 	int c;
+	bool do_exit_reset;
 
 	spin_lock_irqsave(&hp_gov_sync_lock, flags);
 	pending = hp_gov_sync_pending;
 	hp_gov_sync_pending = 0;
 	memcpy(names, hp_gov_sync_name, sizeof(names));
 	spin_unlock_irqrestore(&hp_gov_sync_lock, flags);
-
-	bool do_exit_reset;
 
 	mutex_lock(&hp_lock);
 	do_exit_reset = hp_gov_exit_reset;
