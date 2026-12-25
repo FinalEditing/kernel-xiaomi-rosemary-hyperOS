@@ -1,4 +1,13 @@
-[Current Release - v1.16 (016)]
+[Current Release - v1.17 (017)]
+  * MMC / microSD Log Cleanup (microSD hotplug & UHS speed 100% intact):
+    - Quiet drivers/mmc/host/mtk-sd.c msdc_reset_hw() and sclk/timing prints
+      (dev_info -> dev_dbg).
+    - Quiet drivers/mmc/core/core.c mmc_set_ios() clock/busmode trace
+      (dev_info -> dev_dbg, matching upstream debug level).
+    - Eliminates ~2,450+ dmesg lines from empty externdevice mmc0 probes
+      while preserving full SD card detection and error-timeout reporting.
+
+[Previous Release - v1.16 (016)]
   * Perf/Hardening Rebalance:
     - Keep all 45 v4.19.325-cip137 security fixes, dmesg_restrict=1,
       protected_{hard,sym}links=1, BPF_UNPRIV_DEFAULT_OFF=y, and

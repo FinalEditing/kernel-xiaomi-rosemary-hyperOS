@@ -761,7 +761,7 @@ static void msdc_reset_hw(struct msdc_host *host)
 {
 	u32 val;
 	u32 count = 0;
-	dev_info(host->mmc->parent, "%s\n",__func__);
+	dev_dbg(host->mmc->parent, "%s\n", __func__);
 
 	//sdr_set_bits(host->base + MSDC_CFG, MSDC_CFG_RST);
 	msdc_retry(host, MSDC_CFG, MSDC_CFG_RST,
@@ -1119,7 +1119,7 @@ static void msdc_set_mclk(struct msdc_host *host, unsigned char timing, u32 hz)
 		sdr_set_field(host->base + tune_reg,
 			      MSDC_PAD_TUNE_CMDRRDLY,
 			      host->hs400_cmd_int_delay);
-	dev_info(host->dev, "sclk: %d, timing: %d\n", host->mmc->actual_clock,
+	dev_dbg(host->dev, "sclk: %d, timing: %d\n", host->mmc->actual_clock,
 		timing);
 }
 
