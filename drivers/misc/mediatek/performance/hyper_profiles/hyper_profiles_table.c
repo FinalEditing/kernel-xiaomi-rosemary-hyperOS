@@ -62,7 +62,7 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 		},
 		.cpuset = {
 			.top_app = "0-7",
-			.foreground = "0-6",
+			.foreground = "0-7",
 			.background = "0-3",
 			.system_background = "0-3",
 			.restricted = "0-3",
@@ -114,7 +114,7 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 			.gbe_boost = 0,
 		},
 		.vm = {
-			.swappiness = 80,
+			.swappiness = 60,
 			.vfs_cache_pressure = 100,
 			.dirty_ratio = 20,
 			.dirty_background_ratio = 5,
@@ -137,16 +137,16 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 			.sysboost_min_c1_khz = -1,
 		},
 		.gov = {
-			.c0_gov = "conservative",
-			.c1_gov = "conservative",
-			.sugov_c0 = { 4000, 5000, 92, 1175000, false, 0 },
-			.sugov_c1 = { 6000, 3000, 95, 1085000, false, 0 },
+			.c0_gov = "schedutil",
+			.c1_gov = "schedutil",
+			.sugov_c0 = { 2000, 10000, 90, 1275000, false, 0 },
+			.sugov_c1 = { 3000, 8000, 92, 1308000, false, 0 },
 			.cons = { 50000, 85, 55, 5, 1, 1 },
 			.ondemand = { 60000, 92, 0, 1, 150, 1 },
 		},
 		.cpuset = {
-			.top_app = "0-6",
-			.foreground = "0-5",
+			.top_app = "0-7",
+			.foreground = "0-6",
 			.background = "0-1",
 			.system_background = "0-2",
 			.restricted = "0-2",
@@ -198,7 +198,7 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 			.gbe_boost = 0,
 		},
 		.vm = {
-			.swappiness = 100,
+			.swappiness = 70,
 			.vfs_cache_pressure = 120,
 			.dirty_ratio = 25,
 			.dirty_background_ratio = 10,
@@ -301,14 +301,14 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 			.c1_max_khz = 2050000,
 			.hard_max_c0_khz = -1,
 			.hard_max_c1_khz = -1,
-			.sysboost_min_c0_khz = 774000,
-			.sysboost_min_c1_khz = 919000,
+			.sysboost_min_c0_khz = -1,
+			.sysboost_min_c1_khz = -1,
 		},
 		.gov = {
 			.c0_gov = "schedutil",
-			.c1_gov = "ondemand",
+			.c1_gov = "schedutil",
 			.sugov_c0 = { 500, 25000, 78, 1733000, true, 768 },
-			.sugov_c1 = { 500, 20000, 80, 1733000, true, 768 },
+			.sugov_c1 = { 500, 20000, 78, 1733000, true, 768 },
 			.cons = { 20000, 70, 35, 10, 3, 0 },
 			.ondemand = { 10000, 70, 1, 4, 0, 0 },
 		},
@@ -350,7 +350,7 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 			.ged_monitor_3d_fence_disable = 0,
 		},
 		.mem = {
-			.ddr_opp = 2,	/* DDR_OPP_2: 2400 Mbps floor */
+			.ddr_opp = -1,	/* Let DVFSRC scale DDR freely */
 			.cm_mgr_enable = 1,
 			.cm_mgr_disable_fb = 1,
 		},
@@ -366,7 +366,7 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 			.gbe_boost = 0,
 		},
 		.vm = {
-			.swappiness = 60,
+			.swappiness = 55,
 			.vfs_cache_pressure = 60,
 			.dirty_ratio = 15,
 			.dirty_background_ratio = 5,

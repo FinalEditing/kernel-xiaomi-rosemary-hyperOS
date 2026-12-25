@@ -31,7 +31,7 @@
 #include <mtk_gpufreq.h>
 #include <mtk_ppm_api.h>
 
-#define HYPER_PROFILES_VERSION		"1.4"
+#define HYPER_PROFILES_VERSION		"1.5"
 #define HYPER_CLUSTER0_CPU		0
 #define HYPER_CLUSTER1_CPU		6
 #define HYPER_NUM_CLUSTERS		2
@@ -99,6 +99,9 @@ static int hp_screen_off_profile = HYPER_PROFILE_SCREEN_OFF;
 static bool hp_auto_switch = true;
 static bool hp_screen_is_off;
 static bool hp_low_batt_active;
+static bool hp_low_batt_dismissed;
+static bool hp_internal_gov_change;
+static bool hp_gov_exit_reset;
 static unsigned int hp_low_batt_threshold = 15;	/* 0 = disabled */
 static unsigned int hp_lock_mode;
 static char hp_gov_override[CPUFREQ_NAME_LEN] = "auto";
@@ -228,7 +231,9 @@ static void hp_apply_gov_cluster(int cpu, const char *gov_name,
 {
 	int ret;
 
+	WRITE_ONCE(hp_internal_gov_change, true);
 	ret = hyper_cpufreq_set_governor(cpu, gov_name);
+	WRITE_ONCE(hp_internal_gov_change, false);
 	if (ret) {
 		pr_warn("cpu%d: failed to set governor %s (%d)\n",
 			cpu, gov_name, ret);
@@ -237,6 +242,12 @@ static void hp_apply_gov_cluster(int cpu, const char *gov_name,
 
 	hp_apply_gov_tunables(cpu, gov_name, sugov, cons, od);
 }
+
+static void hp_apply_cpuset(const struct hyper_cpuset_cfg *cs);
+static void hp_apply_uclamp_stune(const struct hyper_uclamp_cfg *uc);
+static void hp_apply_mem(const struct hyper_mem_cfg *mem);
+static void hp_apply_sched(const struct hyper_sched_cfg *sc);
+static void hp_apply_vm(const struct hyper_vm_cfg *vm);
 
 static void hp_gov_sync_work_fn(struct work_struct *work)
 {
@@ -253,12 +264,36 @@ static void hp_gov_sync_work_fn(struct work_struct *work)
 	memcpy(names, hp_gov_sync_name, sizeof(names));
 	spin_unlock_irqrestore(&hp_gov_sync_lock, flags);
 
-	if (!pending || !READ_ONCE(hp_gov_auto_tune))
-		return;
+	bool do_exit_reset;
 
 	mutex_lock(&hp_lock);
+	do_exit_reset = hp_gov_exit_reset;
+	hp_gov_exit_reset = false;
 	eff_id = hp_effective_profile;
 	mutex_unlock(&hp_lock);
+
+	if (do_exit_reset) {
+		const struct hyper_profile_desc *bal =
+			&hyper_profiles[HYPER_PROFILE_BALANCED];
+		hp_apply_cpu_and_ppm(&bal->cpu);
+		hp_apply_cpuset(&bal->cpuset);
+		hp_apply_uclamp_stune(&bal->uclamp);
+		hyper_ged_apply_profile(&bal->ged);
+		hp_apply_mem(&bal->mem);
+		hp_apply_sched(&bal->sched);
+		hp_apply_vm(&bal->vm);
+		eff_id = HYPER_PROFILE_BALANCED;
+		mutex_lock(&hp_lock);
+		hp_user_profile = HYPER_PROFILE_BALANCED;
+		hp_effective_profile = HYPER_PROFILE_BALANCED;
+		hp_low_batt_active = false;
+		hp_low_batt_dismissed = true;
+		mutex_unlock(&hp_lock);
+		pr_info("direct governor exit reset limits/cpuset/GPU to balanced\n");
+	}
+
+	if (!pending || !READ_ONCE(hp_gov_auto_tune))
+		return;
 
 	p = &hyper_profiles[eff_id];
 	for (c = 0; c < HYPER_NUM_CLUSTERS; c++) {
@@ -284,17 +319,28 @@ void hyper_profiles_on_gov_selected(int cpu, const char *gov_name)
 		return;
 
 	/* Direct real-governor selection leaves hp_* cpufreq display mode. */
-	WRITE_ONCE(hp_cpufreq_alias_mode, false);
-
-	if (!READ_ONCE(hp_wq) || !READ_ONCE(hp_gov_auto_tune))
+	if (READ_ONCE(hp_internal_gov_change))
 		return;
 
-	cluster = (cpu >= HYPER_CLUSTER1_CPU) ? 1 : 0;
-	spin_lock_irqsave(&hp_gov_sync_lock, flags);
-	strlcpy(hp_gov_sync_name[cluster], gov_name,
-		sizeof(hp_gov_sync_name[cluster]));
-	hp_gov_sync_pending |= BIT(cluster);
-	spin_unlock_irqrestore(&hp_gov_sync_lock, flags);
+	if (xchg(&hp_cpufreq_alias_mode, false)) {
+		if (READ_ONCE(hp_wq)) {
+			mutex_lock(&hp_lock);
+			hp_gov_exit_reset = true;
+			mutex_unlock(&hp_lock);
+		}
+	}
+
+	if (!READ_ONCE(hp_wq))
+		return;
+
+	if (READ_ONCE(hp_gov_auto_tune)) {
+		cluster = (cpu >= HYPER_CLUSTER1_CPU) ? 1 : 0;
+		spin_lock_irqsave(&hp_gov_sync_lock, flags);
+		strlcpy(hp_gov_sync_name[cluster], gov_name,
+			sizeof(hp_gov_sync_name[cluster]));
+		hp_gov_sync_pending |= BIT(cluster);
+		spin_unlock_irqrestore(&hp_gov_sync_lock, flags);
+	}
 
 	queue_work(hp_wq, &hp_gov_sync_work);
 }
@@ -377,6 +423,7 @@ bool hyper_profiles_try_apply_by_name(const char *name)
 	hp_user_profile = target;
 	strlcpy(hp_gov_override, "auto", sizeof(hp_gov_override));
 	hp_low_batt_active = false;
+	hp_low_batt_dismissed = true;
 	hp_force_target = (int)target;
 	WRITE_ONCE(hp_effective_profile, target);
 	WRITE_ONCE(hp_cpufreq_alias_mode, true);
@@ -603,7 +650,11 @@ static void hp_batt_work_fn(struct work_struct *work)
 		    st.intval == POWER_SUPPLY_STATUS_FULL);
 
 	mutex_lock(&hp_lock);
-	if (hp_low_batt_threshold > 0 && !charging &&
+	if (charging || hp_low_batt_threshold == 0 ||
+	    cap.intval > (int)hp_low_batt_threshold)
+		hp_low_batt_dismissed = false;
+
+	if (!hp_low_batt_dismissed && hp_low_batt_threshold > 0 && !charging &&
 	    cap.intval <= (int)hp_low_batt_threshold)
 		should_fallback = true;
 	else
@@ -715,6 +766,7 @@ static ssize_t active_profile_store(struct kobject *kobj,
 	mutex_lock(&hp_lock);
 	hp_user_profile = (enum hyper_profile_id)id;
 	hp_low_batt_active = false;
+	hp_low_batt_dismissed = true;
 	mutex_unlock(&hp_lock);
 
 	queue_work(hp_wq, &hp_apply_work);
@@ -819,6 +871,7 @@ static ssize_t low_batt_threshold_store(struct kobject *kobj,
 
 	mutex_lock(&hp_lock);
 	hp_low_batt_threshold = val;
+	hp_low_batt_dismissed = false;
 	if (!val)
 		hp_low_batt_active = false;
 	mutex_unlock(&hp_lock);

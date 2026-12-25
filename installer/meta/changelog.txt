@@ -1,7 +1,33 @@
+[Current Release - v1.16 (016)]
+  * Perf/Hardening Rebalance:
+    - Keep all 45 v4.19.325-cip137 security fixes, dmesg_restrict=1,
+      protected_{hard,sym}links=1, BPF_UNPRIV_DEFAULT_OFF=y, and
+      SLAB_FREELIST_{HARDENED,RANDOM}=y.
+    - Disable INIT_ON_ALLOC_DEFAULT_ON & INIT_STACK_ALL_ZERO (use
+      INIT_STACK_NONE) to cut ~32% kernel sys overhead on MT6785 + ZRAM.
+    - Set default bpf_jit_harden=1 (blinds unprivileged BPF while keeping
+      Android 17 netd/Tethering eBPF fast).
+    - Implement arm64 BPF_JMP32 JIT support (fixes unknown opcode 1e
+      interpreter fallback on MiuiBpfDefineset sched_process_fork).
+    - Default SUSFS logging off at boot (still runtime toggleable).
+  * Thermal & Charger Safety:
+    - Revert commit 13a4256b3f back to cooler v1.14 thermal charging
+      mitigation tables (ffc_ieoc_warm_temp_thres=35C, unverify FCC=2A).
+  * Log Spam Cleanup (reduces logd CPU & dmesg churn):
+    - Quiet LCM backlight, DISP repaint/fps_ctx/DIRECT_LINK, btspdchg,
+      thermal TA, PPM dump, BTIF deep idle, PWM clock, and aw8622 haptic logs.
+  * hyper_profiles v1.5:
+    - Fix low-battery fallback silently reverting manual profile selections.
+    - Reset PPM/cpuset/uclamp/GED/CM_MGR cleanly to balanced when exiting
+      hp_* mode via direct real-governor write.
+    - Tune powersave (schedutil, top-app 0-7, swappiness=70), balanced
+      (foreground 0-7, swappiness=60), and performance (schedutil on both
+      clusters, dynamic DDR/sysboost, swappiness=55).
+
 HyperKernel Rosemary (4.19.325) — Changelog
 =============================================
 
-[Current Release - v1.15 (015)]
+[Previous Release - v1.15 (015)]
 + Synced compatible upstream W4xOne updates (6 files, +50/-28):
   + cpufreq/dts: restored stock cluster1 opp13-15 voltages
     (1056250 / 1081250 / 1100000 uV) and PPM min/max limits
