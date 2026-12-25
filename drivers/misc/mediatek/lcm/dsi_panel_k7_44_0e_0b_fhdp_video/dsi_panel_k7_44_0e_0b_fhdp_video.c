@@ -504,7 +504,7 @@ static unsigned int lcm_ata_check(unsigned char *buffer)
 static void lcm_setbacklight_cmdq(void *handle, unsigned int level)
 {
 
-	pr_info("[LCM]%s,kxx add for nt3418 backlight: level = %d lcd_bl_en = %d\n", __func__, level,lcd_bl_en);
+	pr_debug("[LCM]%s,kxx add for nt3418 backlight: level = %d lcd_bl_en = %d\n", __func__, level,lcd_bl_en);
 #ifdef CONFIG_BACKLIGHT_SUPPORT_2047_FEATURE
 #else
 	level = level << 3;

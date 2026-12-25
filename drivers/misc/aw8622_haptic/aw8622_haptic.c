@@ -441,14 +441,14 @@ static int aw8622_state_init(struct aw8622_haptic *haptic) {
 static int aw8622_set_pwm_defalut_state(struct aw8622_haptic *haptic)
 {
 	int err = 0;
-	pr_info("%s\n",__func__);
-	pr_info("%s pwm call  mt_pwm_disable", __func__);
+	pr_debug("%s\n",__func__);
+	pr_debug("%s pwm call  mt_pwm_disable", __func__);
 	mt_pwm_disable(aw8622_pwm_old_mode_config.pwm_no, aw8622_pwm_old_mode_config.pmic_pad);
 	mt_pwm_clk_sel_hal(aw8622_pwm_old_mode_config.pwm_no, CLK_26M);
 	aw8622_pwm_old_mode_config.clk_div = CLK_DIV1;
 	aw8622_pwm_old_mode_config.PWM_MODE_OLD_REGS.DATA_WIDTH = HAPTIC_PWM_OLD_MODE_CLOCK/haptic->default_pwm_freq; //period 
 	aw8622_pwm_old_mode_config.PWM_MODE_OLD_REGS.THRESH = HAPTIC_PWM_OLD_MODE_CLOCK/(haptic->default_pwm_freq * 2);
-	pr_info("%s pwm call pwm_set_spec_config", __func__);
+	pr_debug("%s pwm call pwm_set_spec_config", __func__);
 	err = pwm_set_spec_config(&aw8622_pwm_old_mode_config);
 	if (err < 0) {
 		dev_err(haptic->dev, "%s pwm_set_spec_config \n", __func__);
@@ -479,7 +479,7 @@ static int aw8622_play_wave(struct aw8622_haptic *haptic)
 	struct aw8622_effect_state *p_effect_state = &haptic->effect_state;
 	struct waveform_data_info *p_waveform_info = NULL;
 	
-	pr_info("%s entern\n", __func__);
+	pr_debug("%s entern\n", __func__);
 
 
 	if (!haptic->is_power_on && (p_effect_state->effect_idx > LONG_SHOCK_EFFECT_IDX && p_effect_state->effect_idx <= HIGH_SHORT_SHOCK_EFFECT_IDX)) { /* 1 2 3 */
@@ -533,7 +533,7 @@ static int aw8622_play_wave(struct aw8622_haptic *haptic)
 		gpio_set_value(haptic->hwen_gpio, 1); //hw enable
 		haptic->is_power_on = true;
 	}
-	pr_info("%s effect idx = %d, play_time secs = %d, ms= %lu wave nums = %d\n", __func__,
+	pr_debug("%s effect idx = %d, play_time secs = %d, ms= %lu wave nums = %d\n", __func__,
 				p_effect_state->effect_idx, p_effect_state->secs, p_effect_state->nsces/NSEC_PER_MSEC, pwm_wave_num);
 	hrtimer_start(&haptic->timer, ktime_set(p_effect_state->secs,p_effect_state->nsces), HRTIMER_MODE_REL);
 	return 0;
@@ -548,7 +548,7 @@ static enum hrtimer_restart aw8622_haptic_timer_func(struct hrtimer *timer)
 	struct aw8622_haptic *haptic = container_of(timer, struct aw8622_haptic,
 					     timer);
 
-	pr_info("%s enter\n", __func__);
+	pr_debug("%s enter\n", __func__);
 	queue_work(haptic->aw8622_wq,&haptic->stop_play_work);
 
 	return HRTIMER_NORESTART;
@@ -570,7 +570,7 @@ static void aw8622_init_effect_state(struct aw8622_haptic *haptic) {
 	p_effect_state->secs = haptic->duration / MSEC_PER_SEC;
 	p_effect_state->nsces = (haptic->duration % MSEC_PER_SEC) * NSEC_PER_MSEC;
 	p_effect_state->duration = haptic->duration;
-	pr_info("%s, duration = %u, secs = %d", __func__, haptic->duration, p_effect_state->secs);
+	pr_debug("%s, duration = %u, secs = %d", __func__, haptic->duration, p_effect_state->secs);
 }
 
 
@@ -581,7 +581,7 @@ static void aw8622_haptic_play_work(struct work_struct *work)
 	int ret = 0;
 
 
-	pr_info("%s entern \n", __func__);
+	pr_debug("%s entern \n", __func__);
 
 	if ( haptic->is_actived ) {
 		aw8622_init_effect_state(haptic);
@@ -599,7 +599,7 @@ static void aw8622_haptic_stop_play_work(struct work_struct *work)
 {
 	struct aw8622_haptic *haptic = container_of(work,
 					struct aw8622_haptic, stop_play_work);
-	pr_info("%s entern \n", __func__);
+	pr_debug("%s entern \n", __func__);
 
 	if ( !haptic->is_actived ) {
 		dev_err(haptic->dev, "%s logic error \n", __func__);
@@ -764,7 +764,7 @@ static ssize_t aw8622_activate_store(struct device *dev,
 	if (rc < 0)
 		return rc;
 
-	pr_info("%s: value=%d\n", __FUNCTION__, val);
+	pr_debug("%s: value=%d\n", __FUNCTION__, val);
 	mutex_lock(&haptic->mutex_lock);
 	if (val == 1) {
 		if ( !haptic->is_actived && haptic->is_wavefrom_ready) {
@@ -825,7 +825,7 @@ static ssize_t aw8622_index_store(struct device *dev,
 	}
 	
 	haptic->effect_idx = val;
-	pr_info("%s: index = %d\n", __FUNCTION__, val);
+	pr_debug("%s: index = %d\n", __FUNCTION__, val);
 	return count;
 }
 
@@ -852,7 +852,7 @@ static ssize_t aw8622_duration_store(struct device *dev,
 	if (rc < 0)
 		return rc;
 
-	pr_info("%s: duration = %d\n", __FUNCTION__, val);
+	pr_debug("%s: duration = %d\n", __FUNCTION__, val);
 	
 	/* setting 0 on duration is NOP for now */
 	if (val <= 0)
@@ -990,7 +990,7 @@ static ssize_t aw8622_debug_pwm_ctrl_store(struct device *dev,
 		aw8622_pwm_old_mode_config.clk_div = databuf[0];
 		aw8622_pwm_old_mode_config.PWM_MODE_OLD_REGS.DATA_WIDTH = databuf[1]; //period 
 		aw8622_pwm_old_mode_config.PWM_MODE_OLD_REGS.THRESH = databuf[2];
-		pr_info("%s pwm call pwm_set_spec_config", __func__);
+		pr_debug("%s pwm call pwm_set_spec_config", __func__);
 		err = pwm_set_spec_config(&aw8622_pwm_old_mode_config);
 		if (err < 0) {
 			dev_err(haptic->dev, "%s pwm_set_spec_config \n", __func__);
@@ -999,7 +999,7 @@ static ssize_t aw8622_debug_pwm_ctrl_store(struct device *dev,
 		aw8622_pwm_old_mode_config.clk_div = databuf[0];
 		aw8622_pwm_old_mode_config.PWM_MODE_OLD_REGS.DATA_WIDTH = databuf[1]; //period 
 		aw8622_pwm_old_mode_config.PWM_MODE_OLD_REGS.THRESH = databuf[2];
-		pr_info("%s pwm call  mt_pwm_disable", __func__);
+		pr_debug("%s pwm call  mt_pwm_disable", __func__);
 		mt_pwm_disable(haptic->pwm_ch, aw8622_pwm_old_mode_config.pmic_pad);
 	}
 	return count;

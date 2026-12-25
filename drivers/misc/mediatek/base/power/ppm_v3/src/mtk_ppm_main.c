@@ -600,7 +600,7 @@ static void ppm_main_log_print(unsigned int policy_mask,
 	}
 
 	if (!filter_log)
-		ppm_info("(0x%x)(%d)(%d)%s\n", policy_mask,
+		ppm_ver("(0x%x)(%d)(%d)%s\n", policy_mask,
 			min_power_budget, root_cluster, msg);
 	else
 		ppm_ver("(0x%x)(%d)(%d)%s\n", policy_mask,

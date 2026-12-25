@@ -578,7 +578,7 @@ static int get_hw_btspdchg_temp(void)
 
 	if(NULL == thermistor_ch5)
 		return 0;	
-	pr_err("%s	%d thermistor_ch5 not NULL ...... \n", __func__, __LINE__);
+	mtkts_btspdchg_dprintk("%s	%d thermistor_ch5 not NULL\n", __func__, __LINE__);
 
 
 #if defined(CONFIG_MEDIATEK_MT6577_AUXADC)
@@ -717,7 +717,7 @@ int mtkts_btspdchg_get_hw_temp(void)
 	mutex_unlock(&BTSPDCHG_lock);
 
 	if (t_ret > 40000)	/* abnormal high temp */
-		mtkts_btspdchg_printk("T_btspdchg=%d\n", t_ret);
+		mtkts_btspdchg_dprintk("T_btspdchg=%d\n", t_ret);
 
 	mtkts_btspdchg_dprintk("[%s] T_btspdchg, %d\n", __func__,
 									t_ret);

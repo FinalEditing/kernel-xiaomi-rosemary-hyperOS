@@ -371,11 +371,13 @@ int wakeup_ta_algo(int flow_state)
 	tsta_dprintk("[%s]g_tad_pid=%d, state=%d\n", __func__, g_tad_pid,
 								flow_state);
 
-	/*Avoid print log too much*/
-	if (g_ta_counter >= 3) {
-		g_ta_counter = 0;
-		if (g_ta_status != 0)
+	/* Log status changes once instead of spamming every poll cycle */
+	{
+		static int last_ta_status;
+		if (g_ta_status != 0 && g_ta_status != last_ta_status) {
+			last_ta_status = g_ta_status;
 			tsta_warn("[%s] status: 0x%x\n", __func__, g_ta_status);
+		}
 	}
 	g_ta_counter++;
 	if (g_tad_pid != 0) {
@@ -398,7 +400,7 @@ int wakeup_ta_algo(int flow_state)
 		kfree(tad_msg);
 		return 0;
 	}
-	tsta_warn("[%s] error,g_tad_pid=0\n", __func__);
+	tsta_dprintk("[%s] error,g_tad_pid=0\n", __func__);
 	g_ta_status = g_ta_status | 0x00001000;
 	return -1;
 }

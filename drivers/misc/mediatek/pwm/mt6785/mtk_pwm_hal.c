@@ -191,10 +191,10 @@ void mt_set_pwm_clk_hal(u32 pwm_no, u32 clksrc, u32 div)
 		CLRREG32(reg_con, 1 << PWM_CON_CLKSEL_OLD_OFFSET);
 		if (clksrc == CLK_BLOCK) {
 			CLRREG32(reg_con, 1 << PWM_CON_CLKSEL_OFFSET);
-			pr_info("%s: PWM new clock set 26M!\n", __func__);
+			pr_debug("%s: PWM new clock set 26M!\n", __func__);
 		} else if (clksrc == CLK_BLOCK_BY_1625_OR_32K) {
 			SETREG32(reg_con, 1 << PWM_CON_CLKSEL_OFFSET);
-			pr_info("%s: PWM new clock set 26M/1625!\n", __func__);
+			pr_debug("%s: PWM new clock set 26M/1625!\n", __func__);
 		} else
 			pr_info("clksrc(%u) set err\n", clksrc);
 	}
