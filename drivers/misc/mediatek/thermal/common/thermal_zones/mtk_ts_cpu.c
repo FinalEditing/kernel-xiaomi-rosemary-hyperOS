@@ -1424,6 +1424,8 @@ struct file *file, const char __user *buffer, size_t count, loff_t *data)
 			if ((ptr_mtktscpu_data->bind1[13] - '0') >= 0
 			&& (ptr_mtktscpu_data->bind1[13] - '0')
 				< MAX_CPT_ADAPTIVE_COOLERS)
+				if (ptr_mtktscpu_data->trip[1] < 82000)
+					ptr_mtktscpu_data->trip[1] = 82000;
 				TARGET_TJS[(ptr_mtktscpu_data->bind1[13] - '0')]
 					= ptr_mtktscpu_data->trip[1];
 

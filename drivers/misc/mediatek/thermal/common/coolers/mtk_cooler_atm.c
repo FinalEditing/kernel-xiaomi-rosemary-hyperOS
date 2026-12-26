@@ -342,7 +342,7 @@ static int K_SUM_TT_HIGH = 10;
  */
 static int MIN_SUM_TT = -800000;
 static int MAX_SUM_TT = 800000;
-static int MIN_TTJ = 65000;
+static int MIN_TTJ = 82000;
 
 /* magic number decided by experience */
 static int CATMP_STEADY_TTJ_DELTA = 10000;
@@ -807,6 +807,16 @@ static void set_adaptive_cpu_power_limit(unsigned int limit)
 
 	prv_adp_cpu_pwr_lim = adaptive_cpu_power_limit;
 	adaptive_cpu_power_limit = (limit != 0) ? limit : 0x7FFFFFFF;
+	/* HyperKernel v1.19 anti-cliff floor: avoid 65C->46% plunge while keeping
+	 * full emergency throttling at >=95C and 117C sysrst untouched.
+	 */
+	if (adaptive_cpu_power_limit != 0x7FFFFFFF) {
+		int cur_tj = tscpu_get_curr_temp();
+		if (cur_tj < 92000 && adaptive_cpu_power_limit < 2151)
+			adaptive_cpu_power_limit = 2151;
+		else if (cur_tj < 95000 && adaptive_cpu_power_limit < 1687)
+			adaptive_cpu_power_limit = 1687;
+	}
 #ifdef CONFIG_MTK_TINYSYS_SSPM_SUPPORT
 #if THERMAL_ENABLE_TINYSYS_SSPM && CPT_ADAPTIVE_AP_COOLER &&	\
 	PRECISE_HYBRID_POWER_BUDGET && CONTINUOUS_TM
@@ -1376,7 +1386,7 @@ static int P_adaptive(int total_power, unsigned int gpu_loading)
 	}
 
 #if defined(DDR_STRESS_WORKAROUND)
-	if (tscpu_g_curr_temp > 70000) {
+	if (tscpu_g_curr_temp > 88000) {
 #if defined(CATM_TPCB_EXTEND)
 		if ((mt_ppm_thermal_get_cur_power() >=
 			mt_ppm_thermal_get_max_power()) ||
@@ -1388,7 +1398,7 @@ static int P_adaptive(int total_power, unsigned int gpu_loading)
 			mt_ppm_thermal_get_max_power())
 #endif
 			opp0_cool = 1;
-	} else if (tscpu_g_curr_temp < 65000)
+	} else if (tscpu_g_curr_temp < 82000)
 		opp0_cool = 0;
 
 #if defined(CATM_TPCB_EXTEND)
@@ -2377,7 +2387,8 @@ static ssize_t tscpu_write_atm_setting
 				#endif
 			}
 			if (i_theta_r > 0)
-				PACKAGE_THETA_JA_RISES[i_id] = i_theta_r;
+				PACKAGE_THETA_JA_RISES[i_id] =
+					(i_id == 0 && i_theta_r < 8) ? 8 : i_theta_r;
 			else {
 				#ifdef CONFIG_MTK_AEE_FEATURE
 				aee_kernel_warning_api(__FILE__, __LINE__,
@@ -2387,7 +2398,8 @@ static ssize_t tscpu_write_atm_setting
 				#endif
 			}
 			if (i_theta_f > 0)
-				PACKAGE_THETA_JA_FALLS[i_id] = i_theta_f;
+				PACKAGE_THETA_JA_FALLS[i_id] =
+					(i_id == 0 && i_theta_f < 12) ? 12 : i_theta_f;
 			else {
 				#ifdef CONFIG_MTK_AEE_FEATURE
 				aee_kernel_warning_api(__FILE__, __LINE__,
@@ -2407,7 +2419,8 @@ static ssize_t tscpu_write_atm_setting
 				#endif
 			}
 			if (i_min_cpu_pwr > 0)
-				MINIMUM_CPU_POWERS[i_id] = i_min_cpu_pwr;
+				MINIMUM_CPU_POWERS[i_id] =
+					(i_id == 0 && i_min_cpu_pwr < 2151) ? 2151 : i_min_cpu_pwr;
 #ifdef ATM_USES_PPM
 			else if (i_min_cpu_pwr == 0)
 				MINIMUM_CPU_POWERS[i_id] =
@@ -2822,16 +2835,16 @@ struct file *file, const char __user *buffer, size_t count, loff_t *data)
 		/* no parameter checking here */
 		ctm_on = t_ctm_on;	/* 2: cATM+, 1: cATMv1, 0: off */
 
-		MAX_TARGET_TJ = t_MAX_TARGET_TJ;
-		STEADY_TARGET_TJ = t_STEADY_TARGET_TJ;
-		TRIP_TPCB = t_TRIP_TPCB;
-		STEADY_TARGET_TPCB = t_STEADY_TARGET_TPCB;
-		MAX_EXIT_TJ = t_MAX_EXIT_TJ;
-		STEADY_EXIT_TJ = t_STEADY_EXIT_TJ;
+		MAX_TARGET_TJ = MAX(t_MAX_TARGET_TJ, 92000);
+		STEADY_TARGET_TJ = MAX(t_STEADY_TARGET_TJ, 88000);
+		TRIP_TPCB = MAX(t_TRIP_TPCB, 52000);
+		STEADY_TARGET_TPCB = MAX(t_STEADY_TARGET_TPCB, 58000);
+		MAX_EXIT_TJ = MAX(t_MAX_EXIT_TJ, 84000);
+		STEADY_EXIT_TJ = MAX(t_STEADY_EXIT_TJ, 82000);
 
-		COEF_AE = t_COEF_AE;
+		COEF_AE = (t_COEF_BE == 0) ? MAX(t_COEF_AE, MAX_TARGET_TJ) : t_COEF_AE;
 		COEF_BE = t_COEF_BE;
-		COEF_AX = t_COEF_AX;
+		COEF_AX = (t_COEF_BX == 0) ? MAX(t_COEF_AX, MAX_EXIT_TJ) : t_COEF_AX;
 		COEF_BX = t_COEF_BX;
 
 #if defined(CATM_TPCB_EXTEND)
