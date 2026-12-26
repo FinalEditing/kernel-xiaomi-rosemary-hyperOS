@@ -24,6 +24,9 @@
 #include <mt-plat/aee.h>
 #include <linux/uidgid.h>
 #include <ap_thermal_limit.h>
+#ifdef CONFIG_HYPER_PROFILES
+#include <linux/hyper_profiles.h>
+#endif
 #ifndef CLATM_USE_MIN_CPU_OPP
 #define CLATM_USE_MIN_CPU_OPP			(0)
 #endif
@@ -807,15 +810,31 @@ static void set_adaptive_cpu_power_limit(unsigned int limit)
 
 	prv_adp_cpu_pwr_lim = adaptive_cpu_power_limit;
 	adaptive_cpu_power_limit = (limit != 0) ? limit : 0x7FFFFFFF;
-	/* HyperKernel v1.19 anti-cliff floor: avoid 65C->46% plunge while keeping
-	 * full emergency throttling at >=95C and 117C sysrst untouched.
+	/* HyperKernel v2.0 profile-aware anti-cliff floor:
+	 * keeps full 117C HW sysrst and >=95..99C emergency throttling intact.
 	 */
 	if (adaptive_cpu_power_limit != 0x7FFFFFFF) {
 		int cur_tj = tscpu_get_curr_temp();
-		if (cur_tj < 92000 && adaptive_cpu_power_limit < 2151)
-			adaptive_cpu_power_limit = 2151;
-		else if (cur_tj < 95000 && adaptive_cpu_power_limit < 1687)
-			adaptive_cpu_power_limit = 1687;
+		int tier = 0;
+		int tj_hi = 92000, tj_crit = 95000;
+		unsigned int fl_hi = 2151, fl_crit = 1687;
+#ifdef CONFIG_HYPER_PROFILES
+		tier = hyper_profiles_thermal_tier();
+#endif
+		if (tier == 1) { /* PERFORMANCE / GAMING */
+			tj_hi = 93000; tj_crit = 96000;
+			fl_hi = 2274;  fl_crit = 1797;
+		} else if (tier == 2) { /* GAMING_MAX / STRICT_PERF */
+			tj_hi = 94000; tj_crit = 97000;
+			fl_hi = 2358;  fl_crit = 1930;
+		} else if (tier >= 3) { /* STATIC_MAX */
+			tj_hi = 95000; tj_crit = 98000;
+			fl_hi = 2462;  fl_crit = 2102;
+		}
+		if (cur_tj < tj_hi && adaptive_cpu_power_limit < fl_hi)
+			adaptive_cpu_power_limit = fl_hi;
+		else if (cur_tj < tj_crit && adaptive_cpu_power_limit < fl_crit)
+			adaptive_cpu_power_limit = fl_crit;
 	}
 #ifdef CONFIG_MTK_TINYSYS_SSPM_SUPPORT
 #if THERMAL_ENABLE_TINYSYS_SSPM && CPT_ADAPTIVE_AP_COOLER &&	\

@@ -1523,8 +1523,11 @@ struct file *file, const char __user *buffer, size_t count, loff_t *data)
 			g_bind5, g_bind6, g_bind7, g_bind8, g_bind9);
 
 
-		for (i = 0; i < num_trip; i++)
+		for (i = 0; i < num_trip; i++) {
 			trip_temp[i] = ptr_mtktscpu_data->trip[i];
+			if (i == 1 && trip_temp[i] < 82000)
+				trip_temp[i] = 82000;
+		}
 
 		interval = ptr_mtktscpu_data->time_msec;
 
