@@ -1,4 +1,20 @@
-[Current Release - v1.18 (018)]
+[Current Release - v1.19 (019)]
+  * Sustained MT6785 CPU Thermal Tuning (Eliminates 65C -> 46% cliff):
+    - Raise cATM+ MIN_TTJ 65C -> 82C, Target Tj 90C -> 92C, Tpcb 1/2
+      47/51C -> 52/58C, cpu_adaptive_0 trip floor 65C -> 82C.
+    - Smooth ATM PID theta_rise 2 -> 8, theta_fall 8 -> 12.
+    - Two-step anti-cliff power floor: >=2151 mW below 92C Tj,
+      >=1687 mW for 92-95C Tj, full unclamped throttling >=95C Tj;
+      hardware 117C sysrst & battery thermal protection untouched.
+    - Raise DDR_STRESS_WORKAROUND OPP0 backoff 70/65C -> 88/82C.
+  * AW8622 Haptic Calibration & Driver Fixes:
+    - Built-in default mid-f0 (208Hz) fallback & firmware/aw8622_f0_info.bin.
+    - Sync haptic->center_freq (203/208/213Hz) with loaded f0 bin.
+    - Fix double mutex_unlock bug in aw8622_hw_off_work().
+    - Fix 3-arg sscanf bug in aw8622_debug_pwm_ctrl_store(), check sscanf
+      return values, and guard waveform firmware header size >= 12B.
+
+[Previous Release - v1.18 (018)]
   * hyper_profiles v1.6 (HyperOS 4 UMMS Harmony & Cooler Balanced Tuning):
     - Raise watermark_scale_factor across all profiles (balanced 20->50,
       powersave 15->45, ultra_battery 10->40, performance 30->50, gaming 40->55,

@@ -191,8 +191,10 @@ static void aw8622_wavefrom_data_load(const struct firmware *cont, void *context
 	unsigned int total_time = 0;
 	pr_info("%s enter\n", __func__);
 
-	if (!cont) {
-		pr_err("%s: failed to read %s\n", __func__, aw8622_waveform_file_name[haptic->cur_load_idx + haptic->load_idx_offset]);
+	if (!cont || cont->size <= WAVEFORM_DATA_OFFSET) {
+		pr_err("%s: failed/short firmware %s (size=%zu)\n", __func__,
+		       aw8622_waveform_file_name[haptic->cur_load_idx + haptic->load_idx_offset],
+		       cont ? cont->size : 0);
 		release_firmware(cont);
 		return;
 	}
@@ -246,25 +248,32 @@ static int aw8622_get_f0_info(struct aw8622_haptic *haptic)
 {
 	const struct firmware *firmware;
 
-	if (request_firmware(&firmware, "aw8622_f0_info.bin", haptic->dev) < 0) {
-		dev_err(haptic->dev, "%s request_firmware failed\n", __func__);
-		return -EIO;
-	}
-	pr_info("%s data %d size = %zu\n", __func__, firmware->data[0], firmware->size);
-	if (firmware->size > 0) {
-		haptic->load_idx_offset = firmware->data[0] & 0xff;
-		pr_info("%s haptic->load_idx_offset 1 = %u\n", __func__, haptic->load_idx_offset);
-	}
+	unsigned int f0_bin = MID_F0_LOAD_WAVEFORM_OFFSET;
 
-	if (haptic->load_idx_offset != LOW_F0_LOAD_WAVEFORM_OFFSET &&
-			haptic->load_idx_offset != MID_F0_LOAD_WAVEFORM_OFFSET &&
-			haptic->load_idx_offset != HIGH_F0_LOAD_WAVEFORM_OFFSET) {
-		haptic->load_idx_offset = MID_F0_LOAD_WAVEFORM_OFFSET;
-		pr_info("%s haptic->load_idx_offset 2 = %u\n", __func__, haptic->load_idx_offset);
-	} 
-	haptic->load_idx_offset *= NUMS_WAVEFORM_USED;
-    release_firmware(firmware);
-	pr_info("%s haptic->load_idx_offset 3 = %u\n", __func__, haptic->load_idx_offset);
+	if (request_firmware(&firmware, "aw8622_f0_info.bin", haptic->dev) < 0) {
+		dev_info(haptic->dev, "%s: using built-in default mid f0 (208Hz)\n", __func__);
+		haptic->load_idx_offset = MID_F0_LOAD_WAVEFORM_OFFSET * NUMS_WAVEFORM_USED;
+		haptic->center_freq = MID_F0_FREQ;
+		return 0;
+	}
+	if (firmware->size > 0) {
+		f0_bin = firmware->data[0] & 0xff;
+		pr_info("%s data %u size = %zu\n", __func__, f0_bin, firmware->size);
+	}
+	if (f0_bin != LOW_F0_LOAD_WAVEFORM_OFFSET &&
+	    f0_bin != MID_F0_LOAD_WAVEFORM_OFFSET &&
+	    f0_bin != HIGH_F0_LOAD_WAVEFORM_OFFSET)
+		f0_bin = MID_F0_LOAD_WAVEFORM_OFFSET;
+	if (f0_bin == LOW_F0_LOAD_WAVEFORM_OFFSET)
+		haptic->center_freq = LOW_F0_FREQ;
+	else if (f0_bin == HIGH_F0_LOAD_WAVEFORM_OFFSET)
+		haptic->center_freq = HIGH_F0_FREQ;
+	else
+		haptic->center_freq = MID_F0_FREQ;
+	haptic->load_idx_offset = f0_bin * NUMS_WAVEFORM_USED;
+	release_firmware(firmware);
+	pr_info("%s load_idx_offset=%u center_freq=%u\n", __func__,
+		haptic->load_idx_offset, haptic->center_freq);
 	return 0;
 	
 }
@@ -381,7 +390,7 @@ static void aw8622_hw_off_work(struct work_struct *delay_work) {
 		pr_info("%s is active hw off failed \n",__func__);
 		return;
 	}
-	mutex_unlock(&haptic->mutex_lock);
+	mutex_lock(&haptic->mutex_lock);
 	if (!haptic->is_actived)
 	{
 		pr_info("%s hw off success \n",__func__);
@@ -953,7 +962,8 @@ static ssize_t aw8622_debug_val_ctrl_store(struct device *dev,
 	struct aw8622_haptic *haptic = dev_get_drvdata(dev);
 	int databuf[4] = {0};
 	
-	sscanf(buf,"%d %d %d %d",&databuf[0], &databuf[1], &databuf[2], &databuf[3]);
+	if (sscanf(buf, "%d %d %d %d", &databuf[0], &databuf[1], &databuf[2], &databuf[3]) != 4)
+		return -EINVAL;
 
 	
 	haptic->center_freq = databuf[0];
@@ -984,7 +994,8 @@ static ssize_t aw8622_debug_pwm_ctrl_store(struct device *dev,
 	struct aw8622_haptic *haptic = dev_get_drvdata(dev);
 	int databuf[4] = {0};
 	int err = 0;
-	sscanf(buf,"%d %d %d",&databuf[0], &databuf[1], &databuf[2]);
+	if (sscanf(buf, "%d %d %d %d", &databuf[0], &databuf[1], &databuf[2], &databuf[3]) != 4)
+		return -EINVAL;
 	if (databuf[3] != 0) {
 		mt_pwm_clk_sel_hal(aw8622_pwm_old_mode_config.pwm_no, CLK_26M);
 		aw8622_pwm_old_mode_config.clk_div = databuf[0];
@@ -1012,7 +1023,8 @@ static ssize_t aw8622_debug_test_cnt_store(struct device *dev,
 	struct aw8622_haptic *haptic = dev_get_drvdata(dev);
 	int databuf[1] = {0};
 	
-	sscanf(buf,"%d=",&databuf[0]);
+	if (sscanf(buf, "%d", &databuf[0]) != 1)
+		return -EINVAL;
 
 	
 	haptic->test_cnt = databuf[0];
