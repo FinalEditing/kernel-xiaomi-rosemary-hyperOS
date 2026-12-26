@@ -19,7 +19,16 @@ enum hyper_profile_id {
 	HYPER_PROFILE_GAMING_MAX,
 	HYPER_PROFILE_COOL_MULTITASK,
 	HYPER_PROFILE_SCREEN_OFF,
+	HYPER_PROFILE_STRICT_PERF,
+	HYPER_PROFILE_STATIC_MAX,
 	HYPER_PROFILE_MAX
+};
+
+enum hyper_thermal_tier {
+	HYPER_THERMAL_STOCK = 0,
+	HYPER_THERMAL_PERFORMANCE = 1,
+	HYPER_THERMAL_STRICT = 2,
+	HYPER_THERMAL_EXTREME = 3,
 };
 
 enum hyper_lock_bits {
@@ -166,7 +175,13 @@ struct hyper_profile_desc {
 	struct hyper_mem_cfg mem;
 	struct hyper_sched_cfg sched;
 	struct hyper_vm_cfg vm;
+	bool disable_imax;
+	unsigned int auto_lock_mode;
+	unsigned int lock_poll_ms;
+	enum hyper_thermal_tier thermal_tier;
 };
+
+int hyper_profiles_thermal_tier(void);
 
 /* Cross-subsystem helper APIs */
 #ifdef CONFIG_CPUSETS

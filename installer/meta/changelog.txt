@@ -1,3 +1,10 @@
+v2.0:
+- Big cluster (2x Cortex-A76) overclock to 2.20 GHz (2200/2133/2050/1950/1860/1765 MHz, idx 6..15 kept aligned with EEM turn_pt=6 & SS-CPU6 1308 MHz)
+- Safe EEM voltage floors for OC OPPs (>=1.0875V @ 2.20GHz, >=1.05625V @ 2.133GHz, capped at stock VMAX 1.11875V; MAX_VSRAM_VOLT aligned to MT6359P 1.19375V)
+- Disable MPMM/IMAX hardware current throttling (0xcd10=0, OFFS_IMAX_THERMAL_EN=0) in perf/gaming/strict/static profiles (proven +17.5% throughput, eliminated 55% cliff)
+- hyper_profiles v2.0: add strict_perf (8) & static_max (9, locked min==max 2.0/2.2GHz + 900MHz GPU + auto HYPER_LOCK_ALL + safe cpu6/7 online guard <98C)
+- Profile-aware cATM+ sustained floors (STOCK/PERF/STRICT/EXTREME; 117C HW sysrst & battery thermal limits untouched) & align tzcpu trip_1 to 82C
+
 [Current Release - v1.19 (019)]
   * Sustained MT6785 CPU Thermal Tuning (Eliminates 65C -> 46% cliff):
     - Raise cATM+ MIN_TTJ 65C -> 82C, Target Tj 90C -> 92C, Tpcb 1/2

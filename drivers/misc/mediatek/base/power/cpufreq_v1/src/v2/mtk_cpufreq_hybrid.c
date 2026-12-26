@@ -1541,16 +1541,22 @@ unsigned int cpuhvfs_get_imax_state(void)
 
 void cpuhvfs_update_imax_state(unsigned int state)
 {
+	if (!dvfsp_probe_done || !csram_base)
+		return;
 	csram_write(OFFS_IMAX_EN, state);
 	csram_write(OFFS_IMAX_CHANGE, 1);
 }
 
 unsigned int cpuhvfs_get_imax_thermal_state(void)
 {
+	if (!dvfsp_probe_done || !csram_base)
+		return 0;
 	return csram_read(OFFS_IMAX_THERMAL_EN);
 }
 void cpuhvfs_update_imax_thermal_state(unsigned int state)
 {
+	if (!dvfsp_probe_done || !csram_base)
+		return;
 	csram_write(OFFS_IMAX_THERMAL_EN, state);
 }
 #endif

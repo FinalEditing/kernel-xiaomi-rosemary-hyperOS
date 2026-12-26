@@ -6,6 +6,7 @@
 
 #define pr_fmt(fmt) "hyper_profiles: " fmt
 
+#include <linux/cpu.h>
 #include <linux/cpufreq.h>
 #include <linux/dcache.h>
 #include <linux/fb.h>
@@ -31,7 +32,7 @@
 #include <mtk_gpufreq.h>
 #include <mtk_ppm_api.h>
 
-#define HYPER_PROFILES_VERSION		"1.6"
+#define HYPER_PROFILES_VERSION		"2.0"
 #define HYPER_CLUSTER0_CPU		0
 #define HYPER_CLUSTER1_CPU		6
 #define HYPER_NUM_CLUSTERS		2
@@ -40,6 +41,9 @@
 #define HYPER_BATT_DEBOUNCE_MS		1000
 
 extern const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX];
+extern void cpuhvfs_update_imax_state(unsigned int state) __weak;
+extern void cpuhvfs_update_imax_thermal_state(unsigned int state) __weak;
+extern int tscpu_get_curr_temp(void) __weak;
 
 /* Scheduler globals from kernel/sched/fair.c and extension/tuning.c */
 extern unsigned int sysctl_sched_latency;
@@ -88,6 +92,8 @@ static const struct hp_cpufreq_alias hp_cpufreq_aliases[] = {
 	{ "hp_gaming_max",  HYPER_PROFILE_GAMING_MAX },
 	{ "hp_cool",        HYPER_PROFILE_COOL_MULTITASK },
 	{ "hp_screen_off",  HYPER_PROFILE_SCREEN_OFF },
+	{ "hp_strict_perf", HYPER_PROFILE_STRICT_PERF },
+	{ "hp_static_max",  HYPER_PROFILE_STATIC_MAX },
 };
 
 static struct mtk_pm_qos_request hp_ddr_req;
@@ -104,6 +110,7 @@ static bool hp_internal_gov_change;
 static bool hp_gov_exit_reset;
 static unsigned int hp_low_batt_threshold = 15;	/* 0 = disabled */
 static unsigned int hp_lock_mode;
+static unsigned int hp_manual_lock_mode;
 static char hp_gov_override[CPUFREQ_NAME_LEN] = "auto";
 
 static const char * const hp_valid_governors[] = {
@@ -527,13 +534,63 @@ static void hp_apply_vm(const struct hyper_vm_cfg *vm)
 	watermark_scale_factor = clamp_t(int, vm->watermark_scale_factor, 1, 1000);
 }
 
+int hyper_profiles_thermal_tier(void)
+{
+	enum hyper_profile_id eff = READ_ONCE(hp_effective_profile);
+
+	if (eff >= 0 && eff < HYPER_PROFILE_MAX)
+		return hyper_profiles[eff].thermal_tier;
+	return HYPER_THERMAL_STOCK;
+}
+EXPORT_SYMBOL(hyper_profiles_thermal_tier);
+
+static void hp_apply_imax(bool disable_imax)
+{
+	if (cpuhvfs_update_imax_state)
+		cpuhvfs_update_imax_state(disable_imax ? 0 : 2);
+	if (cpuhvfs_update_imax_thermal_state)
+		cpuhvfs_update_imax_thermal_state(disable_imax ? 0 : 1);
+}
+
+static unsigned int hp_effective_lock_mask_locked(void)
+{
+	return hp_manual_lock_mode |
+	       hyper_profiles[hp_effective_profile].auto_lock_mode;
+}
+
+static unsigned int hp_effective_poll_ms_locked(void)
+{
+	unsigned int ms = hyper_profiles[hp_effective_profile].lock_poll_ms;
+
+	return ms ? ms : HYPER_LOCK_POLL_MS;
+}
+
+static void hp_keep_big_cores_online_safe(const struct hyper_profile_desc *p)
+{
+	int cpu_id, tj = 0;
+
+	if (p->thermal_tier < HYPER_THERMAL_STRICT)
+		return;
+	if (tscpu_get_curr_temp)
+		tj = tscpu_get_curr_temp();
+	if (tj >= 98000)
+		return;
+	for (cpu_id = HYPER_CLUSTER1_CPU; cpu_id < nr_cpu_ids; cpu_id++) {
+		if (cpu_possible(cpu_id) && !cpu_online(cpu_id))
+			cpu_up(cpu_id);
+	}
+}
+
 static void hp_apply_profile_full(enum hyper_profile_id id, bool lock_only,
 				  unsigned int lock_mask)
 {
 	const struct hyper_profile_desc *p = &hyper_profiles[id];
 
-	if (!lock_only || (lock_mask & HYPER_LOCK_PPM))
+	if (!lock_only || (lock_mask & HYPER_LOCK_PPM)) {
+		hp_keep_big_cores_online_safe(p);
+		hp_apply_imax(p->disable_imax);
 		hp_apply_cpu_and_ppm(&p->cpu);
+	}
 
 	if (!lock_only) {
 		char ov[CPUFREQ_NAME_LEN];
@@ -567,21 +624,25 @@ static void hp_apply_profile_full(enum hyper_profile_id id, bool lock_only,
 		hp_apply_mem(&p->mem);
 		hp_apply_sched(&p->sched);
 		hp_apply_vm(&p->vm);
-		pr_info("applied profile %d (%s)\n", p->id, p->name);
+		pr_info("applied profile %d (%s) imax=%s tier=%d lock=0x%x\n",
+			p->id, p->name, p->disable_imax ? "off" : "mpmm",
+			p->thermal_tier, hp_manual_lock_mode | p->auto_lock_mode);
 	}
 }
 
 static void hp_reschedule_lock_work(void)
 {
-	unsigned int mask;
+	unsigned int mask, ms;
 
 	mutex_lock(&hp_lock);
-	mask = hp_lock_mode;
+	mask = hp_effective_lock_mask_locked();
+	hp_lock_mode = mask;
+	ms = hp_effective_poll_ms_locked();
 	mutex_unlock(&hp_lock);
 
 	if (mask)
-		queue_delayed_work(hp_wq, &hp_lock_work,
-				   msecs_to_jiffies(HYPER_LOCK_POLL_MS));
+		mod_delayed_work(hp_wq, &hp_lock_work,
+				  msecs_to_jiffies(ms));
 	else
 		cancel_delayed_work(&hp_lock_work);
 }
@@ -612,11 +673,13 @@ static void hp_boot_work_fn(struct work_struct *work)
 static void hp_lock_work_fn(struct work_struct *work)
 {
 	enum hyper_profile_id target;
-	unsigned int mask;
+	unsigned int mask, ms;
 
 	mutex_lock(&hp_lock);
 	target = hp_effective_profile;
-	mask = hp_lock_mode;
+	mask = hp_effective_lock_mask_locked();
+	hp_lock_mode = mask;
+	ms = hp_effective_poll_ms_locked();
 	mutex_unlock(&hp_lock);
 
 	if (!mask)
@@ -624,7 +687,7 @@ static void hp_lock_work_fn(struct work_struct *work)
 
 	hp_apply_profile_full(target, true, mask);
 	queue_delayed_work(hp_wq, &hp_lock_work,
-			   msecs_to_jiffies(HYPER_LOCK_POLL_MS));
+			   msecs_to_jiffies(ms));
 }
 
 static void hp_batt_work_fn(struct work_struct *work)
@@ -905,7 +968,8 @@ static ssize_t lock_mode_store(struct kobject *kobj,
 		return -EINVAL;
 
 	mutex_lock(&hp_lock);
-	hp_lock_mode = mask;
+	hp_manual_lock_mode = mask;
+	hp_lock_mode = hp_effective_lock_mask_locked();
 	mutex_unlock(&hp_lock);
 
 	hp_reschedule_lock_work();
@@ -1139,8 +1203,11 @@ static ssize_t status_show(struct kobject *kobj,
 			 lb_act ? 1 : 0, batt_th, lock_mask);
 
 	len += scnprintf(buf + len, PAGE_SIZE - len,
+			 "imax: %s thermal_tier: %d auto_lock: 0x%x poll_ms: %u\n"
 			 "cpu_c0: %d-%d kHz (hard_max=%d, sysboost_min=%d) gov=%s\n"
 			 "cpu_c1: %d-%d kHz (hard_max=%d, sysboost_min=%d) gov=%s\n",
+			 p->disable_imax ? "off" : "mpmm", p->thermal_tier,
+			 p->auto_lock_mode, p->lock_poll_ms ? p->lock_poll_ms : HYPER_LOCK_POLL_MS,
 			 p->cpu.c0_min_khz, p->cpu.c0_max_khz,
 			 p->cpu.hard_max_c0_khz, p->cpu.sysboost_min_c0_khz,
 			 live_c0,
