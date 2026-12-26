@@ -176,6 +176,8 @@ struct hyper_profile_desc {
 	struct hyper_sched_cfg sched;
 	struct hyper_vm_cfg vm;
 	bool disable_imax;
+	unsigned int cci_mode;
+	unsigned int power_mode;
 	unsigned int auto_lock_mode;
 	unsigned int lock_poll_ms;
 	enum hyper_thermal_tier thermal_tier;

@@ -1601,6 +1601,8 @@ void cpuhvfs_update_cci_mode(unsigned int mode, unsigned int use_id)
 	if (!d->state)
 		return;
 #endif
+	if (!dvfsp_probe_done || !csram_base)
+		return;
 
 #ifdef DSU_DVFS_ENABLE
 	if (use_id == FPS_PERF && force_disable)
@@ -1626,6 +1628,8 @@ void cpuhvfs_update_cci_mode(unsigned int mode, unsigned int use_id)
 
 unsigned int cpuhvfs_get_cci_mode(void)
 {
+	if (!dvfsp_probe_done || !csram_base)
+		return 0;
 	return csram_read(OFFS_CCI_TBL_MODE);
 }
 #endif

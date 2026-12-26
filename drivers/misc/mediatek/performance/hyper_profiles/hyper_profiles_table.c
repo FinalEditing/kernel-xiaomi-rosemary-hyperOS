@@ -6,9 +6,9 @@
  *   500, 774, 875, 975, 1075, 1175, 1275, 1375,
  *   1500, 1618, 1666, 1733, 1800, 1866, 1933, 2000
  *
- * Cluster 1 (2x Cortex-A76, cpu6..7) OPPs (MHz) [HyperKernel v2.0 2.2GHz OC]:
+ * Cluster 1 (2x Cortex-A76, cpu6..7) OPPs (MHz) [stock Helio G95, MPMM=2 safe]:
  *   774, 835, 919, 1002, 1085, 1169, 1308, 1419,
- *   1530, 1670, 1765, 1860, 1950, 2050, 2133, 2200
+ *   1530, 1670, 1733, 1796, 1860, 1923, 1986, 2050
  *
  * GPU (Mali-G76 MC4) OPP indices (0 = highest):
  *   0=900MHz, 12=850MHz, 16=792MHz, 20=735MHz, 28=620MHz,
@@ -298,7 +298,7 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 			.c0_min_khz = 774000,
 			.c0_max_khz = 2000000,
 			.c1_min_khz = 919000,
-			.c1_max_khz = 2133000,
+			.c1_max_khz = 2050000,
 			.hard_max_c0_khz = -1,
 			.hard_max_c1_khz = -1,
 			.sysboost_min_c0_khz = -1,
@@ -315,16 +315,16 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 		.cpuset = {
 			.top_app = "0-7",
 			.foreground = "0-7",
-			.background = "0-3",
-			.system_background = "0-4",
+			.background = "0-5",
+			.system_background = "0-5",
 			.restricted = "0-3",
 			.camera_daemon = "0-7",
 			.dex2oat = "0-7",
 		},
 		.uclamp = {
 			.top_app = { 25, 100, 1 },
-			.foreground = { 10, 100, 1 },
-			.background = { 0, 50, 0 },
+			.foreground = { 20, 100, 0 },
+			.background = { 0, 75, 0 },
 			.system_background = { 0, 60, 0 },
 			.camera_daemon = { 20, 100, 1 },
 			.rt = { 60, 100, 1 },
@@ -372,7 +372,7 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 			.dirty_background_ratio = 5,
 			.watermark_scale_factor = 50,
 		},
-		.disable_imax = true,
+		.disable_imax = false,
 		.thermal_tier = HYPER_THERMAL_PERFORMANCE,
 	},
 
@@ -384,11 +384,11 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 			.c0_min_khz = 1075000,
 			.c0_max_khz = 2000000,
 			.c1_min_khz = 1169000,
-			.c1_max_khz = 2133000,
+			.c1_max_khz = 2050000,
 			.hard_max_c0_khz = -1,
 			.hard_max_c1_khz = -1,
-			.sysboost_min_c0_khz = 1075000,
-			.sysboost_min_c1_khz = 1169000,
+			.sysboost_min_c0_khz = -1,
+			.sysboost_min_c1_khz = -1,
 		},
 		.gov = {
 			.c0_gov = "schedutil",
@@ -400,17 +400,17 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 		},
 		.cpuset = {
 			.top_app = "0-7",
-			.foreground = "0-6",
-			.background = "0-1",
-			.system_background = "0-2",
+			.foreground = "0-7",
+			.background = "0-5",
+			.system_background = "0-5",
 			.restricted = "0-1",
 			.camera_daemon = "0-6",
 			.dex2oat = "0-3",
 		},
 		.uclamp = {
 			.top_app = { 40, 100, 1 },
-			.foreground = { 5, 80, 0 },
-			.background = { 0, 25, 0 },
+			.foreground = { 20, 100, 0 },
+			.background = { 0, 75, 0 },
 			.system_background = { 0, 35, 0 },
 			.camera_daemon = { 10, 85, 0 },
 			.rt = { 70, 100, 1 },
@@ -458,7 +458,7 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 			.dirty_background_ratio = 5,
 			.watermark_scale_factor = 55,
 		},
-		.disable_imax = true,
+		.disable_imax = false,
 		.thermal_tier = HYPER_THERMAL_PERFORMANCE,
 	},
 
@@ -470,11 +470,11 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 			.c0_min_khz = 1500000,
 			.c0_max_khz = 2000000,
 			.c1_min_khz = 1670000,
-			.c1_max_khz = 2200000,
+			.c1_max_khz = 2050000,
 			.hard_max_c0_khz = -1,
 			.hard_max_c1_khz = -1,
-			.sysboost_min_c0_khz = 1500000,
-			.sysboost_min_c1_khz = 1670000,
+			.sysboost_min_c0_khz = -1,
+			.sysboost_min_c1_khz = -1,
 		},
 		.gov = {
 			.c0_gov = "performance",
@@ -486,17 +486,17 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 		},
 		.cpuset = {
 			.top_app = "0-7",
-			.foreground = "0-5",	/* Dedicate BIG cores to top-app */
-			.background = "0-1",
-			.system_background = "0-1",
+			.foreground = "0-7",	/* Dedicate BIG cores to top-app */
+			.background = "0-5",
+			.system_background = "0-5",
 			.restricted = "0-1",
 			.camera_daemon = "0-5",
 			.dex2oat = "0-1",
 		},
 		.uclamp = {
 			.top_app = { 65, 100, 1 },
-			.foreground = { 0, 65, 0 },
-			.background = { 0, 15, 0 },
+			.foreground = { 25, 100, 0 },
+			.background = { 0, 80, 0 },
 			.system_background = { 0, 25, 0 },
 			.camera_daemon = { 0, 70, 0 },
 			.rt = { 85, 100, 1 },
@@ -544,7 +544,9 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 			.dirty_background_ratio = 3,
 			.watermark_scale_factor = 60,
 		},
-		.disable_imax = true,
+		.disable_imax = false,
+		.cci_mode = 1,	/* CCI Perf Mode: 1400 MHz */
+		.power_mode = 3,	/* Performance(Sports) */
 		.auto_lock_mode = HYPER_LOCK_ALL,
 		.lock_poll_ms = 2000,
 		.thermal_tier = HYPER_THERMAL_STRICT,
@@ -721,38 +723,38 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 	[HYPER_PROFILE_STRICT_PERF] = {
 		.id = HYPER_PROFILE_STRICT_PERF,
 		.name = "strict_perf",
-		.description = "Strict sustained 2.0/2.2GHz OC lock (MPMM off, anti-throttle)",
+		.description = "Strict sustained 2.0/2.05GHz lock (MPMM on, mi_thermald guarded <95C)",
 		.cpu = {
-			.c0_min_khz = 1733000,
+			.c0_min_khz = 1500000,
 			.c0_max_khz = 2000000,
-			.c1_min_khz = 1860000,
-			.c1_max_khz = 2200000,
+			.c1_min_khz = 1670000,
+			.c1_max_khz = 2050000,
 			.hard_max_c0_khz = -1,
 			.hard_max_c1_khz = -1,
-			.sysboost_min_c0_khz = 1733000,
-			.sysboost_min_c1_khz = 1860000,
+			.sysboost_min_c0_khz = -1,
+			.sysboost_min_c1_khz = -1,
 		},
 		.gov = {
 			.c0_gov = "performance",
 			.c1_gov = "performance",
 			.sugov_c0 = { 0, 60000, 50, 2000000, true, 1024 },
-			.sugov_c1 = { 0, 60000, 50, 2200000, true, 1024 },
+			.sugov_c1 = { 0, 60000, 50, 2050000, true, 1024 },
 			.cons = { 10000, 40, 15, 25, 10, 0 },
 			.ondemand = { 10000, 40, 1, 10, 0, 0 },
 		},
 		.cpuset = {
 			.top_app = "0-7",
-			.foreground = "0-5",
-			.background = "0-1",
-			.system_background = "0-1",
+			.foreground = "0-7",
+			.background = "0-5",
+			.system_background = "0-5",
 			.restricted = "0-1",
 			.camera_daemon = "0-5",
 			.dex2oat = "0-1",
 		},
 		.uclamp = {
 			.top_app = { 80, 100, 1 },
-			.foreground = { 20, 80, 0 },
-			.background = { 0, 15, 0 },
+			.foreground = { 30, 100, 0 },
+			.background = { 10, 80, 0 },
 			.system_background = { 0, 20, 0 },
 			.camera_daemon = { 0, 70, 0 },
 			.rt = { 90, 100, 1 },
@@ -764,7 +766,7 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 			.stune_background = { -30, 0 },
 		},
 		.ged = {
-			.min_opp_idx = 10,	/* 858 MHz */
+			.min_opp_idx = 42,	/* 270 MHz idle to curb VBAT sag */
 			.max_opp_idx = 0,	/* 900 MHz */
 			.tuning_mode = GED_MODE_PERFORMANCE,
 			.dvfs_margin_value = GED_FB_DYN_PERF(75),
@@ -800,7 +802,9 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 			.dirty_background_ratio = 3,
 			.watermark_scale_factor = 60,
 		},
-		.disable_imax = true,
+		.disable_imax = false,
+		.cci_mode = 1,	/* CCI Perf Mode: 1400 MHz */
+		.power_mode = 3,	/* Performance(Sports) */
 		.auto_lock_mode = HYPER_LOCK_ALL,
 		.lock_poll_ms = 2000,
 		.thermal_tier = HYPER_THERMAL_STRICT,
@@ -809,30 +813,30 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 	[HYPER_PROFILE_STATIC_MAX] = {
 		.id = HYPER_PROFILE_STATIC_MAX,
 		.name = "static_max",
-		.description = "Static min==max lock (2.0GHz L + 2.2GHz B OC + 900MHz GPU)",
+		.description = "Static min==max lock (2.0/2.05GHz + 900MHz GPU, CCI 1400MHz, MPMM on, bg 0-5)",
 		.cpu = {
 			.c0_min_khz = 2000000,
 			.c0_max_khz = 2000000,
-			.c1_min_khz = 2200000,
-			.c1_max_khz = 2200000,
+			.c1_min_khz = 2050000,
+			.c1_max_khz = 2050000,
 			.hard_max_c0_khz = -1,
 			.hard_max_c1_khz = -1,
-			.sysboost_min_c0_khz = 2000000,
-			.sysboost_min_c1_khz = 2200000,
+			.sysboost_min_c0_khz = -1,
+			.sysboost_min_c1_khz = -1,
 		},
 		.gov = {
 			.c0_gov = "performance",
 			.c1_gov = "performance",
 			.sugov_c0 = { 0, 80000, 40, 2000000, true, 1024 },
-			.sugov_c1 = { 0, 80000, 40, 2200000, true, 1024 },
+			.sugov_c1 = { 0, 80000, 40, 2050000, true, 1024 },
 			.cons = { 10000, 30, 10, 30, 10, 0 },
 			.ondemand = { 10000, 30, 1, 10, 0, 0 },
 		},
 		.cpuset = {
 			.top_app = "0-7",
-			.foreground = "0-5",
-			.background = "0-1",
-			.system_background = "0-1",
+			.foreground = "0-7",
+			.background = "0-5",
+			.system_background = "0-5",
 			.restricted = "0-1",
 			.camera_daemon = "0-5",
 			.dex2oat = "0-1",
@@ -840,7 +844,7 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 		.uclamp = {
 			.top_app = { 100, 100, 1 },
 			.foreground = { 50, 100, 0 },
-			.background = { 0, 15, 0 },
+			.background = { 25, 100, 0 },
 			.system_background = { 0, 15, 0 },
 			.camera_daemon = { 0, 70, 0 },
 			.rt = { 100, 100, 1 },
@@ -888,9 +892,11 @@ const struct hyper_profile_desc hyper_profiles[HYPER_PROFILE_MAX] = {
 			.dirty_background_ratio = 3,
 			.watermark_scale_factor = 60,
 		},
-		.disable_imax = true,
+		.disable_imax = false,
+		.cci_mode = 1,	/* CCI Perf Mode: 1400 MHz */
+		.power_mode = 3,	/* Performance(Sports) */
 		.auto_lock_mode = HYPER_LOCK_ALL,
-		.lock_poll_ms = 1000,
+		.lock_poll_ms = 2000,
 		.thermal_tier = HYPER_THERMAL_EXTREME,
 	},
 };

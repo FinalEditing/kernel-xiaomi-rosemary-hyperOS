@@ -1,3 +1,13 @@
+v2.3:
+- Auto-enable stock CCI Perf Mode (cpufreq_cci_mode=1, 1400 MHz interconnect) and cpufreq_power_mode=3 (Performance) in gaming_max/strict_perf/static_max (reset to 0/0 in balanced/other profiles), with NULL/probe guards in mtk_cpufreq_hybrid.c and MPMM=2 kept enabled everywhere (verified 163,501 Max / 132,435 Avg GIPS live)
+- strict_perf GPU min_opp_idx relaxed 10 (858 MHz) -> 42 (270 MHz idle, max stays 900 MHz) to eliminate idle GPU draw & curb VBAT sag / low_battery_protect triggers during CPU loads
+- static_max cpuset/background & system-background changed 0-7 -> 0-5 so background tasks keep 6 cores (no 20% drop) without stealing CPU6/7 from foreground apps
+
+v2.2:
+- Fix silent v2.1 patch skip: hyper_profiles truly v2.2 with MPMM=2 (IMAX=2, thermal_protect=1) active on all profiles, genuine 2.00/2.05 GHz clocks, zero SYS_BOOST priority-128 override, and thermal hysteresis (>=95C relaxes min lock until <=89C)
+- Fix Facebook/app-switch 20% drop: unstarve background/foreground cpuset & uclamp in performance/gaming/gaming_max (bg 0-5, 75-80%), strict_perf (bg 0-5, 10-80%), and static_max (bg 0-7, 25-100%)
+- Guard mi_thermald SS-CPU0/6 (55-57C) premature CPU max_freq caps in drivers/cpufreq/cpufreq.c and keep cpu6/7 online via hp_keep_big_cores_online_safe() in hyper_profiles_core.c while tier >= 2 & Tj < 95C (battery [MONITOR-BAT-1], 117C HW sysrst, and >=95C throttling 100% intact)
+
 v2.0:
 - Big cluster (2x Cortex-A76) overclock to 2.20 GHz (2200/2133/2050/1950/1860/1765 MHz, idx 6..15 kept aligned with EEM turn_pt=6 & SS-CPU6 1308 MHz)
 - Safe EEM voltage floors for OC OPPs (>=1.0875V @ 2.20GHz, >=1.05625V @ 2.133GHz, capped at stock VMAX 1.11875V; MAX_VSRAM_VOLT aligned to MT6359P 1.19375V)

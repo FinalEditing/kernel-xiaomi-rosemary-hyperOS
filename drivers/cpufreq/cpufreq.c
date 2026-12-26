@@ -19,6 +19,10 @@
 
 #include <linux/cpu.h>
 #include <linux/cpufreq.h>
+#ifdef CONFIG_HYPER_PROFILES
+extern int hyper_profiles_thermal_tier(void);
+extern int tscpu_get_curr_temp(void) __weak;
+#endif
 #include <linux/cpufreq_times.h>
 #include <linux/delay.h>
 #include <linux/device.h>
@@ -723,7 +727,36 @@ static ssize_t store_##file_name					\
 }
 
 store_one(scaling_min_freq, min);
-store_one(scaling_max_freq, max);
+static ssize_t store_scaling_max_freq(struct cpufreq_policy *policy,
+				      const char *buf, size_t count)
+{
+	int ret, temp;
+	struct cpufreq_policy new_policy;
+
+	memcpy(&new_policy, policy, sizeof(*policy));
+	new_policy.min = policy->user_policy.min;
+	new_policy.max = policy->user_policy.max;
+
+	ret = sscanf(buf, "%u", &new_policy.max);
+	if (ret != 1)
+		return -EINVAL;
+
+#ifdef CONFIG_HYPER_PROFILES
+	/* Ignore mi_thermald SS-CPU0/6 premature caps while strict/static active & Tj < 95C */
+	if (hyper_profiles_thermal_tier() >= 2 &&
+	    !strncmp(current->comm, "mi_thermald", 11) &&
+	    tscpu_get_curr_temp && tscpu_get_curr_temp() < 95000 &&
+	    new_policy.max < policy->cpuinfo.max_freq)
+		return count;
+#endif
+
+	temp = new_policy.max;
+	ret = cpufreq_set_policy(policy, &new_policy);
+	if (!ret)
+		policy->user_policy.max = temp;
+
+	return ret ? ret : count;
+}
 
 /**
  * show_cpuinfo_cur_freq - current CPU frequency as detected by hardware
