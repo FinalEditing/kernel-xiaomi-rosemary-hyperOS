@@ -7833,7 +7833,7 @@ void wlanInitFeatureOption(IN struct ADAPTER *prAdapter)
 	prWifiVar->ucOffload = (uint8_t) wlanCfgGetUint32(
 					prAdapter, "Offload", FEATURE_DISABLED);
 	prWifiVar->ucAdvPws = (uint8_t) wlanCfgGetUint32(
-					prAdapter, "AdvPws", FEATURE_ENABLED);
+					prAdapter, "AdvPws", FEATURE_DISABLED);
 	prWifiVar->ucWowOnMdtim = (uint8_t) wlanCfgGetUint32(
 					prAdapter, "WowOnMdtim", 1);
 	prWifiVar->ucWowOffMdtim = (uint8_t) wlanCfgGetUint32(
@@ -7887,7 +7887,7 @@ void wlanInitFeatureOption(IN struct ADAPTER *prAdapter)
 					prAdapter, "SmartRTS", 0);
 	prWifiVar->ePowerMode = (enum PARAM_POWER_MODE) wlanCfgGetUint32(
 					prAdapter, "PowerSave",
-					Param_PowerModeMax);
+					Param_PowerModeCAM);
 
 #if 1
 	/* add more cfg from RegInfo */
@@ -8107,7 +8107,7 @@ void wlanInitFeatureOption(IN struct ADAPTER *prAdapter)
 					prAdapter, "SpeIdxCtrl", 2);
 #endif
 
-	prWifiVar->u4MTU = wlanCfgGetUint32(prAdapter, "MTU", 0);
+	prWifiVar->u4MTU = wlanCfgGetUint32(prAdapter, "MTU", 1440);
 
 #if CFG_SUPPORT_RX_GRO
 	prWifiVar->ucGROFlushTimeout = (uint32_t) wlanCfgGetUint32(
