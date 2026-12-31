@@ -17,10 +17,10 @@
 /*
  * See Documentation/block/deadline-iosched.txt
  */
-static const int read_expire = HZ / 2;  /* max time before a read is submitted. */
-static const int write_expire = 5 * HZ; /* ditto for writes, these limits are SOFT! */
-static const int writes_starved = 2;    /* max times reads can starve a write */
-static const int fifo_batch = 16;       /* # of sequential requests treated as one
+static const int read_expire = HZ / 10;      /* 100 ms low-latency UFS read target */
+static const int write_expire = (3 * HZ) / 2;/* 1500 ms soft write deadline for UFS */
+static const int writes_starved = 4;         /* max times reads can starve a write */
+static const int fifo_batch = 8;             /* # of sequential requests per batch
 				     by the above parameters. For throughput. */
 
 struct deadline_data {

@@ -101,16 +101,16 @@ static const struct hp_cpufreq_alias hp_cpufreq_aliases[] = {
 static struct mtk_pm_qos_request hp_ddr_req;
 static bool hp_ddr_req_ready;
 
-static enum hyper_profile_id hp_user_profile = HYPER_PROFILE_BALANCED;
-static enum hyper_profile_id hp_effective_profile = HYPER_PROFILE_BALANCED;
-static int hp_screen_off_profile = HYPER_PROFILE_SCREEN_OFF;
+static enum hyper_profile_id hp_user_profile = HYPER_PROFILE_PERFORMANCE;
+static enum hyper_profile_id hp_effective_profile = HYPER_PROFILE_PERFORMANCE;
+static int hp_screen_off_profile = HYPER_PROFILE_BALANCED;
 static bool hp_auto_switch = true;
 static bool hp_screen_is_off;
 static bool hp_low_batt_active;
 static bool hp_low_batt_dismissed;
 static bool hp_internal_gov_change;
 static bool hp_gov_exit_reset;
-static unsigned int hp_low_batt_threshold = 15;	/* 0 = disabled */
+static unsigned int hp_low_batt_threshold = 0;	/* 0 = disabled */
 static unsigned int hp_lock_mode;
 static unsigned int hp_manual_lock_mode;
 static int hp_last_imax_disabled = -1;

@@ -38,6 +38,7 @@
  */
 
 #include <linux/async.h>
+#include <linux/backing-dev-defs.h>
 #include <linux/devfreq.h>
 #include <linux/nls.h>
 #include <linux/of.h>
@@ -5003,6 +5004,15 @@ static int ufshcd_slave_configure(struct scsi_device *sdev)
 				hba->sdev_ufs_lu[sdev->lun] = sdev;
 		}
 #endif
+	/* Native UFS 2.2 low-latency queue defaults (replaces init.rosemary.smoothui.rc) */
+	blk_queue_flag_clear(QUEUE_FLAG_IO_STAT, q);
+#ifdef CONFIG_SMP
+	blk_queue_flag_set(QUEUE_FLAG_SAME_COMP, q);
+	blk_queue_flag_set(QUEUE_FLAG_SAME_FORCE, q);
+#endif
+	if (q->backing_dev_info)
+		q->backing_dev_info->ra_pages = (256 * 1024) / PAGE_SIZE;
+
 	ufshcd_crypto_setup_rq_keyslot_manager(hba, q);
 
 	return 0;
